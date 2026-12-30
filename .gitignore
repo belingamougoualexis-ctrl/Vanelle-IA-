@@ -1,5 +1,7 @@
-# Mac
+/.gradle
+/local.properties
+/.idea
+/build
+/app/build
+*.iml
 .DS_Store
-
-# Node
-/node_modules/
