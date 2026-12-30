@@ -42,7 +42,7 @@ object OfflineVisionEngine {
                     throw IllegalStateException("Impossible de charger les modèles OCR français/anglais.")
                 }
                 tess?.setImage(bitmap)
-                val recognized = tess?.utf8Text?.trim().orEmpty()
+                val recognized = tess?.getUTF8Text()?.trim().orEmpty()
                 buildString {
                     append("Analyse visuelle hors ligne\n")
                     append("Objets probables : ").append(labels.ifBlank { "aucun objet identifié" }).append("\n")
