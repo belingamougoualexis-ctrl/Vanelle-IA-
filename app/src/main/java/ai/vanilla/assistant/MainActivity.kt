@@ -4,6 +4,10 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.core.content.FileProvider
+import java.io.File
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
@@ -38,6 +42,7 @@ private val bg=Color(0xFF080D18); private val panel=Color(0xFF111B2B); private v
 class MainActivity:ComponentActivity(),TextToSpeech.OnInitListener {
  private var tts:TextToSpeech?=null
  private var voiceResult by mutableStateOf("")
+ private var cameraOutputUri:Uri?=null
  private val micPermissionLauncher=registerForActivityResult(ActivityResultContracts.RequestPermission()){granted->if(granted)startOfflineSpeech()else speak("Autorise le microphone pour utiliser la reconnaissance vocale hors ligne.")}
  private val cameraPermissionLauncher=registerForActivityResult(ActivityResultContracts.RequestPermission()){granted->if(granted)launchCamera()else speak("Autorise la caméra pour analyser une image.")}
  override fun onCreate(savedInstanceState:Bundle?){
@@ -62,12 +67,17 @@ class MainActivity:ComponentActivity(),TextToSpeech.OnInitListener {
   launchCamera()
  }
  private fun launchCamera(){
-  try{cameraLauncher.launch(Intent(MediaStore.ACTION_IMAGE_CAPTURE))}catch(_:Exception){speak("Caméra non disponible")}
+  try{
+   val photo=File(cacheDir,"vanilla-${System.currentTimeMillis()}.jpg")
+   cameraOutputUri=FileProvider.getUriForFile(this,"$packageName.fileprovider",photo)
+   cameraLauncher.launch(cameraOutputUri!!)
+  }catch(error:Exception){speak("Caméra indisponible : ${error.message ?: "erreur"}")}
  }
- private val cameraLauncher=registerForActivityResult(ActivityResultContracts.StartActivityForResult()){r->
-  if(r.resultCode==Activity.RESULT_OK){
-   val bitmap=r.data?.extras?.get("data") as? Bitmap
-   bitmap?.let{image->OfflineVisionEngine.analyze(this,image){message->voiceResult=message;speak(message)}}
+ private val cameraLauncher=registerForActivityResult(ActivityResultContracts.TakePicture()){saved->
+  if(saved){
+   val bitmap=cameraOutputUri?.let{uri->contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it)}}
+   if(bitmap!=null)OfflineVisionEngine.analyze(this,bitmap){message->voiceResult=message;speak(message)}
+   else speak("Impossible de lire la photo capturée.")
   }
  }
  private fun translateAnyLanguage(text:String,targetCode:String,done:(String)->Unit){
