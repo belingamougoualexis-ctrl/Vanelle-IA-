@@ -79,6 +79,7 @@ class MainActivity:ComponentActivity(),TextToSpeech.OnInitListener {
  private val cameraLauncher=registerForActivityResult(ActivityResultContracts.TakePicture()){saved->
   if(saved){
    val photoFile=cameraOutputFile
+   voiceResult=""
    visionImagePath=photoFile?.absolutePath.orEmpty()
    val bitmap=cameraOutputUri?.let{uri->contentResolver.openInputStream(uri)?.use{stream->BitmapFactory.decodeStream(stream, null, BitmapFactory.Options().apply{inSampleSize=4})}}
    if(bitmap!=null)OfflineVisionEngine.analyze(this,bitmap){message->visionResult=message;speak(message)}
