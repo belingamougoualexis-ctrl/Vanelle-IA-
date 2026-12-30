@@ -40,7 +40,7 @@ class MainActivity:ComponentActivity(),TextToSpeech.OnInitListener {
  private var voiceResult by mutableStateOf("")
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState);tts=TextToSpeech(this,this)
-  setContent{VanillaApp(voiceResult=voiceResult,onSpeak={speak(it)},onListen={startSpeech()},onCamera={openCamera()},onTranslate={s,target,done->translateAnyLanguage(s,target,done)})}
+  setContent{VanillaApp(voiceResult=voiceResult,onSpeak={speak(it)},onListen={startSpeech()},onCamera={openCamera()},onTranslate={s,target,done->HybridTranslationEngine.translate(this,s,target,done)})}
  }
  override fun onInit(status:Int){if(status==TextToSpeech.SUCCESS)tts?.language=Locale.getDefault()}
  private fun speak(s:String){tts?.speak(s,TextToSpeech.QUEUE_FLUSH,null,"vanilla-utterance")}
