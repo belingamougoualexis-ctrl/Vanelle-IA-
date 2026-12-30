@@ -1,131 +1,374 @@
 package ai.vanilla.assistant
-import android.Manifest
-import android.app.Activity
+
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.graphics.Bitmap
 import android.os.Bundle
-import android.speech.RecognizerIntent
-import android.speech.tts.TextToSpeech
-import android.provider.MediaStore
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.label.ImageLabeling
-import com.google.mlkit.vision.label.defaults.ImageLabelerOptions
-import com.google.mlkit.nl.translate.*
-import com.google.mlkit.nl.languageid.LanguageIdentification
-import java.util.Locale
+import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
+import io.github.sceneview.rememberCameraManipulator
+import io.github.sceneview.rememberModelInstance
 
-private val bg=Color(0xFF080D18); private val panel=Color(0xFF111B2B); private val cyan=Color(0xFF5DE1F2)
-class MainActivity:ComponentActivity(),TextToSpeech.OnInitListener {
- private var tts:TextToSpeech?=null
- private var voiceResult by mutableStateOf("")
- override fun onCreate(savedInstanceState:Bundle?){
-  super.onCreate(savedInstanceState);tts=TextToSpeech(this,this)
-  setContent{VanillaApp(voiceResult=voiceResult,onSpeak={speak(it)},onListen={startSpeech()},onCamera={openCamera()},onTranslate={s,target,done->HybridTranslationEngine.translate(this,s,target,done)})}
- }
- override fun onInit(status:Int){if(status==TextToSpeech.SUCCESS)tts?.language=Locale.getDefault()}
- private fun speak(s:String){tts?.speak(s,TextToSpeech.QUEUE_FLUSH,null,"vanilla-utterance")}
- private fun startSpeech(){
-  if(ContextCompat.checkSelfPermission(this,Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),41);return}
-  val i=Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply{
-   putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-   putExtra(RecognizerIntent.EXTRA_PROMPT,"Parle à Vanilla");putExtra(RecognizerIntent.EXTRA_LANGUAGE,Locale.getDefault())
-  }
-  try{speechLauncher.launch(i)}catch(_:Exception){speak("Reconnaissance vocale indisponible")}
- }
- private val speechLauncher=registerForActivityResult(ActivityResultContracts.StartActivityForResult()){r->
-  if(r.resultCode==Activity.RESULT_OK){val words=r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull();if(!words.isNullOrBlank())voiceResult=words}
- }
- private fun openCamera(){
-  if(ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(arrayOf(Manifest.permission.CAMERA),42);return}
-  try{cameraLauncher.launch(Intent(MediaStore.ACTION_IMAGE_CAPTURE))}catch(_:Exception){speak("Caméra non disponible")}
- }
- private val cameraLauncher=registerForActivityResult(ActivityResultContracts.StartActivityForResult()){r->
-  if(r.resultCode==Activity.RESULT_OK){val bitmap=r.data?.extras?.get("data") as? Bitmap;bitmap?.let{
-   val labeler=ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
-   labeler.process(InputImage.fromBitmap(it,0)).addOnSuccessListener{labels->
-    val desc=labels.sortedByDescending{it.confidence}.take(4).joinToString{it.text}
-    val msg=if(desc.isBlank())"Je ne peux pas identifier cette image." else "Je vois probablement : $desc. La reconnaissance visuelle peut se tromper."
-    voiceResult=msg;speak(msg)
-   }.addOnFailureListener{voiceResult="Analyse image échouée."}
-  }}
- }
- private fun translateAnyLanguage(text:String,targetCode:String,done:(String)->Unit){
-  val detector=LanguageIdentification.getClient()
-  detector.identifyLanguage(text).addOnSuccessListener{sourceTag->
-   val source=TranslateLanguage.fromLanguageTag(sourceTag);val target=TranslateLanguage.fromLanguageTag(targetCode)
-   if(source==null||target==null){done("Langue source ou cible non prise en charge.");return@addOnSuccessListener}
-   if(source==target){done("Le texte semble déjà être dans cette langue.");return@addOnSuccessListener}
-   val translator=Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(source).setTargetLanguage(target).build())
-   translator.downloadModelIfNeeded(DownloadConditions.Builder().build()).addOnSuccessListener{
-    translator.translate(text).addOnSuccessListener{done(it)}.addOnFailureListener{done("Erreur de traduction.")}
-   }.addOnFailureListener{done("Téléchargement du modèle requis. Vérifie ta connexion.")}
-  }.addOnFailureListener{done("Détection automatique de langue impossible.")}
- }
- override fun onDestroy(){tts?.shutdown();super.onDestroy()}
-}
-@Composable private fun VanillaApp(voiceResult:String,onSpeak:(String)->Unit,onListen:()->Unit,onCamera:()->Unit,onTranslate:(String,String,(String)->Unit)->Unit){
- var chatOpen by remember{mutableStateOf(false)};var prompt by remember{mutableStateOf("")}
- var result by remember{mutableStateOf("Vanilla est prête. Pose une question ou lance une fonction.")}
- var translating by remember{mutableStateOf(false)};var targetCode by remember{mutableStateOf(TranslateLanguage.FRENCH)}
- var languageMenu by remember{mutableStateOf(false)}
- LaunchedEffect(voiceResult){if(voiceResult.isNotBlank()){prompt=voiceResult;result=OfflineAssistant.answer(voiceResult);onSpeak(result)}}
- MaterialTheme(colorScheme=darkColorScheme(primary=cyan,background=bg,surface=panel)){
-  Surface(Modifier.fillMaxSize(),color=bg){
-   if(chatOpen) VanillaChatScreen(context=androidx.compose.ui.platform.LocalContext.current,onBack={chatOpen=false},onSpeak=onSpeak)
-   else Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF101E33),bg))).verticalScroll(rememberScrollState()).padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally){
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-     Column(Modifier.weight(1f)){Text("VANILLA",color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Bold,letterSpacing=3.sp);Text("AI ASSISTANT • SMART GLASSES",color=cyan,fontSize=10.sp)}
-     Text("● ACTIVE",color=Color(0xFF7EF0B3),fontSize=11.sp)
+private val Ink = Color(0xFF27231F)
+private val Muted = Color(0xFF81766C)
+private val Cream = Color(0xFFF7F3ED)
+private val Paper = Color(0xFFFFFEFC)
+private val Bronze = Color(0xFF9A704E)
+private val Line = Color(0xFFE8E0D7)
+private const val GLASSES_MODEL_ASSET = "models/glasses.glb"
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            VanillaCompanionApp(
+                onOpenBluetooth = { runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } },
+                onOpenWifi = { runCatching { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) } }
+            )
+        }
     }
-    Spacer(Modifier.height(30.dp))
-    Box(Modifier.size(155.dp).background(Color(0xFF142C40),CircleShape),contentAlignment=Alignment.Center){
-     Box(Modifier.size(120.dp).background(Color(0xFF1D4559),CircleShape),contentAlignment=Alignment.Center){Text("V",color=cyan,fontSize=65.sp,fontWeight=FontWeight.Light)}
-    }
-    Spacer(Modifier.height(18.dp));Text("TON ASSISTANT PERSONNEL",color=Color.White,fontSize=16.sp,fontWeight=FontWeight.SemiBold)
-    Text("Voix • Vision • Traduction hors ligne",color=Color(0xFF8DA5BD),fontSize=12.sp)
-    Spacer(Modifier.height(22.dp))
-    Button(onClick=onListen,colors=ButtonDefaults.buttonColors(containerColor=cyan),shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().height(54.dp)){Text("🎙 PARLER À VANILLA",color=bg,fontWeight=FontWeight.Bold)}
-    Spacer(Modifier.height(12.dp));OutlinedTextField(value=prompt,onValueChange={prompt=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("Écris ta question ou une phrase…")},shape=RoundedCornerShape(15.dp))
-    Spacer(Modifier.height(10.dp));Button(onClick={result=OfflineAssistant.answer(prompt);onSpeak(result)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Text("DEMANDER À VANILLA (MODE LOCAL LIMITÉ)")}
-    Spacer(Modifier.height(10.dp));Button(onClick={chatOpen=true},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF24566B))){Text("💬 OUVRIR LE CHAT VANILLA",color=Color.White,fontWeight=FontWeight.Bold)}
-    Spacer(Modifier.height(10.dp));Box{
-     OutlinedButton(onClick={languageMenu=true},modifier=Modifier.fillMaxWidth()){Text("LANGUE CIBLE : "+languageName(targetCode)+"  ▾")}
-     DropdownMenu(expanded=languageMenu,onDismissRequest={languageMenu=false}){supportedLanguageCodes().forEach{code->DropdownMenuItem(text={Text(languageName(code))},onClick={targetCode=code;languageMenu=false})}}
-    }
-    Spacer(Modifier.height(10.dp));OutlinedButton(onClick={if(prompt.isNotBlank()){translating=true;onTranslate(prompt,targetCode){result="Traduction vers "+languageName(targetCode)+" : "+it;translating=false}}},modifier=Modifier.fillMaxWidth()){Text(if(translating)"DÉTECTION + TRADUCTION…" else "↔ TRADUIRE (LANGUE SOURCE AUTO)")}
-    Spacer(Modifier.height(10.dp));OutlinedButton(onClick=onCamera,modifier=Modifier.fillMaxWidth()){Text("◎ PRENDRE UNE PHOTO & ANALYSER")}
-    Spacer(Modifier.height(18.dp));Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){Text("RÉPONSE / RÉSULTAT",color=cyan,fontSize=11.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.height(8.dp));Text(result,color=Color.White,fontSize=14.sp)}}
-    Spacer(Modifier.height(14.dp));Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){Tile("◉","VISION","Analyse image",Modifier.weight(1f));Tile("↔","LANGUES","Traduction",Modifier.weight(1f));Tile("⌁","AUDIO","Voix Android",Modifier.weight(1f))}
-    Spacer(Modifier.height(18.dp));Text("LOCAL-FIRST • AUCUNE API CLOUD",color=Color(0xFF526B84),fontSize=10.sp)
-    Text("0.2.1 • modèle conversationnel complet à intégrer",color=Color(0xFF526B84),fontSize=10.sp)
-   }
-  }
- }
 }
-@Composable private fun Tile(icon:String,title:String,subtitle:String,modifier:Modifier=Modifier){
- Column(modifier.background(panel,RoundedCornerShape(14.dp)).padding(10.dp),horizontalAlignment=Alignment.CenterHorizontally){Text(icon,color=cyan,fontSize=22.sp);Text(title,color=Color.White,fontSize=10.sp,fontWeight=FontWeight.Bold);Text(subtitle,color=Color(0xFF8198B0),fontSize=9.sp)}
+
+@Composable
+private fun VanillaCompanionApp(onOpenBluetooth: () -> Unit, onOpenWifi: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("vanilla_companion", 0) }
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var preferredLanguage by remember { mutableStateOf(prefs.getString("language", "Français") ?: "Français") }
+    var voiceEnabled by remember { mutableStateOf(prefs.getBoolean("voice_enabled", true)) }
+    var voiceControlEnabled by remember { mutableStateOf(prefs.getBoolean("voice_control_enabled", true)) }
+    var translationEnabled by remember { mutableStateOf(prefs.getBoolean("translation_enabled", true)) }
+    var assistantEnabled by remember { mutableStateOf(prefs.getBoolean("assistant_enabled", true)) }
+    var languageMenu by remember { mutableStateOf(false) }
+
+    MaterialTheme(colorScheme = lightColorScheme(
+        primary = Bronze, onPrimary = Color.White, secondary = Bronze,
+        background = Cream, surface = Paper, onSurface = Ink, onBackground = Ink,
+        surfaceVariant = Color(0xFFF2EEE8), outline = Line
+    )) {
+        Scaffold(
+            containerColor = Cream,
+            bottomBar = {
+                NavigationBar(containerColor = Paper, tonalElevation = 4.dp) {
+                    NavigationBarItem(
+                        selected = selectedTab == 0, onClick = { selectedTab = 0 },
+                        icon = { Text("⌂", fontSize = 21.sp) }, label = { Text("Accueil") }
+                    )
+                    NavigationBarItem(
+                        selected = selectedTab == 1, onClick = { selectedTab = 1 },
+                        icon = { Text("◉", fontSize = 20.sp) }, label = { Text("Lunettes") }
+                    )
+                    NavigationBarItem(
+                        selected = selectedTab == 2, onClick = { selectedTab = 2 },
+                        icon = { Text("⚙", fontSize = 19.sp) }, label = { Text("Réglages") }
+                    )
+                }
+            }
+        ) { padding ->
+            Column(
+                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("VANILLA", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 3.sp, color = Ink)
+                        Text("JARVIS GLASSES · COMPAGNON", fontSize = 9.sp,
+                            letterSpacing = 1.2.sp, color = Muted)
+                    }
+                    Surface(shape = CircleShape, color = Color(0xFFF1EAE2)) {
+                        Text("APP", Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                            color = Bronze, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                when (selectedTab) {
+                    0 -> HomeContent(onOpenBluetooth, { selectedTab = 1 }, { selectedTab = 2 })
+                    1 -> DeviceContent(onOpenBluetooth, onOpenWifi)
+                    else -> SettingsContent(
+                        preferredLanguage, { languageMenu = true }, languageMenu,
+                        { languageMenu = false },
+                        { language ->
+                            preferredLanguage = language
+                            prefs.edit().putString("language", language).apply()
+                            languageMenu = false
+                        },
+                        voiceEnabled, {
+                            voiceEnabled = it
+                            prefs.edit().putBoolean("voice_enabled", it).apply()
+                        },
+                        voiceControlEnabled, {
+                            voiceControlEnabled = it
+                            prefs.edit().putBoolean("voice_control_enabled", it).apply()
+                        },
+                        translationEnabled, {
+                            translationEnabled = it
+                            prefs.edit().putBoolean("translation_enabled", it).apply()
+                        },
+                        assistantEnabled, {
+                            assistantEnabled = it
+                            prefs.edit().putBoolean("assistant_enabled", it).apply()
+                        }
+                    )
+                }
+                Text(
+                    "Le téléphone est le cerveau de JARVIS : l’application héberge l’IA et traite les données reçues des lunettes connectées.",
+                    color = Muted, fontSize = 10.sp, lineHeight = 15.sp,
+                    modifier = Modifier.padding(bottom = 8.dp)
+                )
+            }
+        }
+    }
 }
-private fun supportedLanguageCodes():List<String> = (TranslateLanguage.getAllLanguages() + listOf("af","am","ar","ast","az","ba","be","bg","bn","br","bs","ca","ceb","cs","cy","da","de","el","en","es","et","fa","ff","fi","fr","fy","ga","gd","gl","gu","ha","he","hi","hr","ht","hu","hy","id","ig","ilo","is","it","ja","jv","ka","kk","km","kn","ko","lb","lg","ln","lo","lt","lv","mg","mk","ml","mn","mr","ms","my","ne","nl","no","ns","oc","or","pa","pl","ps","pt","ro","ru","sd","si","sk","sl","so","sq","sr","ss","su","sv","sw","ta","th","tl","tn","tr","uk","ur","uz","vi","wo","xh","yi","yo","zh","zu")).distinct().sorted()
-private fun languageName(code:String):String = when(code){
- "af"->"Afrikaans";"sq"->"Albanais";"ar"->"Arabe";"be"->"Biélorusse";"bn"->"Bengali";"bg"->"Bulgare";"ca"->"Catalan";"zh"->"Chinois";"hr"->"Croate";"cs"->"Tchèque";"da"->"Danois";"nl"->"Néerlandais";"en"->"Anglais";"et"->"Estonien";"fi"->"Finnois";"fr"->"Français";"gl"->"Galicien";"ka"->"Géorgien";"de"->"Allemand";"el"->"Grec";"gu"->"Gujarati";"he"->"Hébreu";"hi"->"Hindi";"hu"->"Hongrois";"id"->"Indonésien";"it"->"Italien";"ja"->"Japonais";"ko"->"Coréen";"lv"->"Letton";"lt"->"Lituanien";"ms"->"Malais";"no"->"Norvégien";"fa"->"Persan";"pl"->"Polonais";"pt"->"Portugais";"ro"->"Roumain";"ru"->"Russe";"sk"->"Slovaque";"es"->"Espagnol";"sv"->"Suédois";"ta"->"Tamoul";"te"->"Telugu";"th"->"Thaï";"tr"->"Turc";"uk"->"Ukrainien";"ur"->"Ourdou";"vi"->"Vietnamien";else->code.uppercase()
+
+@Composable
+private fun HomeContent(
+    onOpenBluetooth: () -> Unit,
+    onGoDevices: () -> Unit,
+    onGoSettings: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Votre compagnon au quotidien.", color = Muted, fontSize = 14.sp)
+        Text("Les lunettes.
+En toute simplicité.", color = Ink, fontSize = 30.sp,
+            lineHeight = 35.sp, fontWeight = FontWeight.Bold)
+        GlassesHero()
+        Card(
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Paper),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("VOTRE APPAREIL", color = Muted, fontSize = 10.sp,
+                        letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    StatusPill("NON ASSOCIÉ")
+                }
+                Text("Association à effectuer", color = Ink, fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Connectez les lunettes directement au téléphone. Le téléphone exécute Vanilla AI ; les lunettes fournissent les capteurs et l’audio compatibles.",
+                    color = Muted, fontSize = 12.sp, lineHeight = 18.sp
+                )
+                Button(
+                    onClick = onOpenBluetooth, modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) { Text("Associer les lunettes") }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            QuickTile("⌁", "Appareil", "Association Bluetooth", Modifier.weight(1f), onGoDevices)
+            QuickTile("⚙", "Préférences", "Langue et fonctions", Modifier.weight(1f), onGoSettings)
+        }
+        Text("UNE INTERFACE CALME. UN OBJET BIEN CONÇU.", color = Muted,
+            fontSize = 9.sp, letterSpacing = 1.1.sp)
+    }
+}
+
+@Composable
+private fun GlassesHero() {
+    Card(
+        modifier = Modifier.fillMaxWidth().height(360.dp),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFE9E1D7)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFFF0ECE6), Color(0xFFE5DDD3), Color(0xFFD9CFC3))
+                    )
+                )
+            )
+            SceneView(
+                modifier = Modifier.fillMaxSize(),
+                surfaceType = SurfaceType.TextureSurface,
+                isOpaque = false,
+                cameraManipulator = rememberCameraManipulator()
+            ) {
+                rememberModelInstance(modelLoader, GLASSES_MODEL_ASSET)?.let { instance ->
+                    ModelNode(modelInstance = instance, scaleToUnits = 0.82f)
+                }
+            }
+            Column(
+                Modifier.align(Alignment.BottomStart).padding(17.dp)
+                    .shadow(2.dp, RoundedCornerShape(12.dp))
+                    .background(Color(0xEFFFFFFF), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text("JARVIS GLASSES", color = Ink, fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                Text("Modèle 3D interactif · CC0", color = Muted, fontSize = 9.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusPill(label: String) {
+    Surface(color = Color(0xFFF1EAE2), shape = RoundedCornerShape(30.dp)) {
+        Text(label, Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            color = Bronze, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun QuickTile(
+    icon: String, title: String, subtitle: String, modifier: Modifier, onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick, modifier = modifier, shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Paper),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text(icon, color = Bronze, fontSize = 24.sp)
+            Text(title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(subtitle, color = Muted, fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
+private fun DeviceContent(onOpenBluetooth: () -> Unit, onOpenWifi: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("Vos lunettes", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text("Les lunettes se connectent directement à votre téléphone Android, qui exécute l’assistant Vanilla AI.",
+            color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        GlassesHero()
+        InfoRow("01", "Activez le Bluetooth",
+            "Vérifiez que le Bluetooth du téléphone est activé.")
+        InfoRow("02", "Préparez les lunettes",
+            "Mettez-les en mode association selon la procédure du fabricant.")
+        InfoRow("03", "Associez-les",
+            "Sélectionnez les lunettes dans la liste des appareils Android.")
+        Button(
+            onClick = onOpenBluetooth, modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp)
+        ) { Text("Ouvrir les paramètres Bluetooth") }
+        OutlinedButton(onClick = onOpenWifi, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Connecter le Wi-Fi caméra JARVIS") }
+        Text("Rejoignez le réseau JARVIS-GLASSES puis vérifiez le flux à 192.168.4.1:81/stream. Le récepteur Android est ajouté ; son affichage et l’envoi des images au modèle de vision restent à raccorder.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+        Surface(color = Color(0xFFF2EEE8), shape = RoundedCornerShape(16.dp)) {
+            Text(
+                "La caméra OV3660 de l’ESP32-S3-CAM transmet ses images au téléphone par le Wi-Fi local JARVIS-GLASSES. L’ESP32 fournit le flux MJPEG ; Android reçoit les images et les envoie au moteur de vision. Le Bluetooth reste destiné à l’audio ou à des commandes BLE futures.",
+                Modifier.padding(14.dp), color = Muted,
+                fontSize = 11.sp, lineHeight = 17.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun InfoRow(number: String, title: String, description: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+        Surface(shape = CircleShape, color = Color(0xFFEFE5DA)) {
+            Text(number, Modifier.padding(10.dp), color = Bronze,
+                fontWeight = FontWeight.Bold, fontSize = 11.sp)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text(description, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+        }
+    }
+}
+
+@Composable
+private fun SettingsContent(
+    preferredLanguage: String, onLanguageClick: () -> Unit, languageMenu: Boolean,
+    onDismissLanguage: () -> Unit, onSelectLanguage: (String) -> Unit,
+    voiceEnabled: Boolean, onVoiceChange: (Boolean) -> Unit,
+    voiceControlEnabled: Boolean, onVoiceControlChange: (Boolean) -> Unit,
+    translationEnabled: Boolean, onTranslationChange: (Boolean) -> Unit,
+    assistantEnabled: Boolean, onAssistantChange: (Boolean) -> Unit
+) {
+    val languages = listOf(
+        "Français", "English", "Español", "Deutsch", "العربية",
+        "Português", "中文", "日本語"
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
+        Text("Réglages", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text("Configurez directement sur le téléphone le cerveau JARVIS et les fonctions des lunettes.",
+            color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        Card(shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Paper)) {
+            Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("LANGUE DE PRÉFÉRENCE", color = Muted, fontSize = 10.sp,
+                    letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
+                Box {
+                    OutlinedButton(
+                        onClick = onLanguageClick, modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(13.dp)
+                    ) { Text("Langue : $preferredLanguage") }
+                    DropdownMenu(expanded = languageMenu, onDismissRequest = onDismissLanguage) {
+                        languages.forEach { language ->
+                            DropdownMenuItem(
+                                text = { Text(language) },
+                                onClick = { onSelectLanguage(language) }
+                            )
+                        }
+                    }
+                }
+                HorizontalDivider(color = Line)
+                PreferenceSwitch("Réponses vocales", "Vanilla répond dans les haut-parleurs",
+                    voiceEnabled, onVoiceChange)
+                HorizontalDivider(color = Line)
+                PreferenceSwitch("Commandes vocales", "Activation et commandes parlées sur les lunettes",
+                    voiceControlEnabled, onVoiceControlChange)
+                HorizontalDivider(color = Line)
+                PreferenceSwitch("Traduction", "Préférence de traduction multilingue",
+                    translationEnabled, onTranslationChange)
+                HorizontalDivider(color = Line)
+                PreferenceSwitch("Assistant intelligent", "Préférence d’activation de l’assistant",
+                    assistantEnabled, onAssistantChange)
+            }
+        }
+        Surface(color = Color(0xFFF2EEE8), shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("Préférences enregistrées localement", color = Bronze,
+                    fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(
+                    "Les réglages sont enregistrés sur le téléphone, qui héberge l’assistant. Leur transmission aux lunettes dépend du protocole BLE/Wi-Fi pris en charge par leur firmware.",
+                    color = Muted, fontSize = 11.sp, lineHeight = 17.sp
+                )
+            }
+        }
+        Text("Vanilla AI tourne sur Android. Pour traiter la caméra et le microphone des lunettes, l’application doit recevoir leur flux réel via leur protocole sans fil compatible.",
+            color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+    }
+}
+
+@Composable
+private fun PreferenceSwitch(
+    title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = Muted, fontSize = 10.sp)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
 }

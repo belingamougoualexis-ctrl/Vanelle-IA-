@@ -1,59 +1,34 @@
-# Vanilla AI — Android companion for JARVIS GLASSES
+# Vanilla AI — application compagnon de JARVIS GLASSES
 
-Native Kotlin + Jetpack Compose app, Android 10+ (API 29), phone-side assistant for smart glasses.
+Vanilla AI est l’application Android qui sert à configurer et accompagner les lunettes connectées. Le téléphone n’est pas l’assistant : les fonctions caméra, microphone, haut-parleur et intelligence artificielle sont destinées au matériel des lunettes.
 
-## Conversational AI (local, no API)
+## Interface compagnon
 
-- Qwen2.5-0.5B-Instruct in GGUF Q4_K_M (approximately 491 MB), Apache-2.0 model license.
-- Native inference through llama.cpp via the Kotlin/Android JNI binding [llama.kt](https://github.com/tensai-app/llama.kt), Apache-2.0.
-- The model is downloaded once, on user request, into app-private storage. After that first download, conversation inference is local and does not require a server, subscription, account, or API key.
-- The app targets arm64-v8a. The llama.kt binding requires Android 10+, Android NDK 27.2.12479018 and JDK 21.
-- The chat includes a conservative system instruction and low-temperature sampling. This reduces variability but cannot guarantee zero hallucinations.
+- Modèle de lunettes 3D interactif intégré via SceneView/Filament, avec rotation et zoom tactiles.
+- Modèle GLB CC0 Round Glasses de Grab3D (environ 1 Mo, 9 196 triangles et textures PBR 2K) ; téléchargé pendant la CI puis embarqué dans l’APK, donc affichable hors ligne.
+- Rendu adaptatif Compose : l’interface utilise les unités dp et s’adapte aux densités/résolutions Android. « 4K » décrit la qualité des ressources/rendu, pas une résolution forcée sur chaque écran.
 
-## Native dependency setup
+- Interface Android native Kotlin + Jetpack Compose.
+- Design clair et chaleureux : ivoire, beige, terracotta et vert sauge, cartes arrondies et ombres douces.
+- Trois espaces simples : Accueil, Lunettes et Réglages.
+- Ouverture des paramètres Bluetooth Android pour associer les lunettes.
+- Préférences de langue, voix, traduction et assistant conservées localement sur le téléphone.
+- Aucune commande de prise de photo, d’enregistrement micro ou de conversation IA depuis le téléphone dans l’interface compagnon.
+- Les permissions caméra et microphone ne sont pas demandées par l’application.
 
-The llama.kt source is pinned as a Git submodule at `libs/llama.kt`. Clone with submodules or run:
+## Limite Bluetooth à résoudre
 
-```bash
-git submodule update --init --recursive
-bash libs/llama.kt/scripts/bootstrap.sh
-```
+Le dépôt ne contient pas encore la documentation du protocole Bluetooth Low Energy (BLE/GATT) ou du protocole propriétaire des lunettes. À ce stade, l’application peut guider l’utilisateur vers l’association Bluetooth Android et enregistrer ses préférences localement. Elle ne prétend pas lire l’état de batterie, détecter une connexion active ni transmettre les réglages aux lunettes tant que le service et les caractéristiques Bluetooth correspondants ne sont pas connus et implémentés.
 
-Gradle's `preBuild` task runs the native bootstrap automatically. The bootstrap script fetches pinned upstream native sources; the first native build therefore requires an internet connection and can take several minutes.
+Pour finaliser la synchronisation, il faudra le nom du service GATT, les UUID des caractéristiques et le format des messages du firmware des lunettes, ou le SDK/protocole du fabricant.
 
-## Existing capabilities
+## Code IA et modèles
 
-- Compose interface and Vanilla conversation screen.
-- Android speech-recognition intent and Android Text-to-Speech.
-- Camera capture through Android camera intent and on-device ML Kit image labeling. Labels are probabilistic, not verified facts.
-- Hybrid translation: SMaLL-100 INT8 ONNX is the primary local engine (100 languages); ML Kit is retained as fallback. SMaLL-100 model files download on first use into app-private storage (about 609 MB).
-- Deterministic offline fallback responder remains available outside the generative chat.
+Le dépôt conserve les moteurs locaux et les scripts d’empaquetage des modèles issus des étapes précédentes. Ils ne sont plus exposés par l’interface compagnon du téléphone. Leur emplacement d’exécution cible devra être confirmé dans l’architecture logicielle des lunettes (par exemple Raspberry Pi), puis les modèles et dépendances Android inutilisés pourront être retirés du paquet compagnon afin d’en réduire fortement la taille.
 
-## Important limitations
+## Compilation
 
-- The Qwen model is not bundled in the APK: the user explicitly downloads it once (about 491 MB). The APK therefore remains smaller.
-- Initial model download and native build require internet. After the model is installed, LLM inference is local.
-- Qwen 0.5B is a small model. It is useful for basic conversations, but is not equivalent to a large cloud assistant and may make mistakes.
-- Model inference is currently CPU-only for compatibility. Performance and memory use must be measured on the actual phone and Raspberry Pi 5.
-- No real-device inference test or successful CI result is claimed until the new workflow passes and the app is exercised on hardware.
-- The current speech-recognition intent may use Android services; it is not yet a bundled offline ASR engine.
-- Camera intent commonly returns a thumbnail; image labeling is not OCR or advanced scene reasoning.
-- Bluetooth audio routing uses Android system routing; no custom glasses control protocol is implemented.
-
-## Translation
-
-- Primary engine: [SMaLL-100 ONNX INT8](https://huggingface.co/casawolice/small100-onnx), MIT-licensed, direct translation among 100 languages.
-- Android runtime: ONNX Runtime Android 1.20.0 and DJL Hugging Face tokenizers 0.30.0.
-- The encoder, merged decoder, tokenizer and language-token map download on first use to app-private storage. Allow approximately 609 MB plus temporary download space and an internet connection for initial setup.
-- After successful download, SMaLL-100 is intended to translate offline. ML Kit remains as a secondary engine and may download its own language packs.
-
-## Build and test
-
-Requires JDK 21, Android SDK 36, NDK 27.2.12479018 and CMake 3.31.6. GitHub Actions runs `gradle :app:assembleDebug :app:testDebugUnitTest` on pushes and pull requests to `Vanilla-AI`.
-
-## Licenses
-
-- Vanilla AI app code: repository license / project notices.
-- Qwen2.5-0.5B-Instruct GGUF: Apache-2.0, model repository: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF
-- llama.kt: Apache-2.0, source: https://github.com/tensai-app/llama.kt
-- llama.cpp and its vendored dependencies retain their own license and attribution files in the submodule.
+- Android API 29+ (Android 10+).
+- Kotlin, Jetpack Compose et Material 3.
+- Cible native historique arm64-v8a et sous-module llama.kt conservés dans cette branche.
+- La compilation CI doit être validée après chaque changement. Une compilation réussie ne remplace pas un test Bluetooth sur les lunettes physiques.

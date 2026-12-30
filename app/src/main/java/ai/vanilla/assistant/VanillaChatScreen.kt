@@ -17,23 +17,40 @@ import kotlinx.coroutines.launch
 private data class VanillaUiMessage(val role: String, val content: String)
 
 @Composable
-fun VanillaChatScreen(context: Context, onBack: () -> Unit, onSpeak: (String) -> Unit) {
+fun VanillaChatScreen(context: Context, onBack: () -> Unit, onSpeak: (String) -> Unit, initialPrompt: String = "", initialContext: String = "", initialImagePath: String = "") {
+    val imageMode = initialImagePath.isNotBlank()
     var messages by remember {
         mutableStateOf(listOf(VanillaUiMessage("assistant",
-            "Salut ! Je suis Vanilla. Télécharge mon modèle local une seule fois pour commencer à discuter sans API.")))
+            "Salut ! Je suis Vanilla. Mon modèle conversationnel est inclus dans cette version de l’application.")))
     }
-    var history by remember {
+    var history by remember(initialContext, initialImagePath) {
         mutableStateOf(listOf(ChatMessage("system",
             "Tu es Vanilla, un assistant utile, prudent et honnête. Réponds en français sauf demande contraire. " +
             "N'invente jamais des faits, des sources, des actions ou des capacités. Si tu ne sais pas, dis-le clairement. " +
-            "Pour les informations récentes ou vérifiables, précise tes limites. Sois concis et demande une précision si nécessaire.")))
+            "Pour les informations récentes ou vérifiables, précise tes limites. Sois concis et demande une précision si nécessaire." + if (initialContext.isNotBlank()) "\n\nINDICES OCR/RECONNAISSANCE LOCALE (secondaires et potentiellement erronés) :\n$initialContext\nLe modèle visuel reçoit aussi directement les pixels de la photo : fonde d'abord la description sur l'image, et utilise ces indices comme vérification seulement." else "")))
     }
     var prompt by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var modelReady by remember { mutableStateOf(LocalLlmEngine.isLoaded()) }
+    var modelReady by remember(initialImagePath) { mutableStateOf(if (imageMode) LocalVisionEngine.isLoaded() else LocalLlmEngine.isLoaded()) }
     var progress by remember { mutableFloatStateOf(0f) }
-    var status by remember { mutableStateOf(if (modelReady) "Modèle local prêt." else "Modèle non téléchargé.") }
+    var status by remember(initialImagePath) { mutableStateOf(if (modelReady) "Modèle local prêt." else if (imageMode) "Préparation du modèle visuel embarqué." else "Préparation du modèle inclus dans l’application.") }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(initialPrompt) { if (initialPrompt.isNotBlank()) prompt = initialPrompt }
+    LaunchedEffect(initialImagePath) {
+        if (imageMode && !modelReady) {
+            busy = true
+            status = "Chargement de SmolVLM2 et de son projecteur visuel…"
+            try {
+                LocalVisionEngine.ensureLoaded(context)
+                modelReady = true
+                status = "Vision locale prête : Vanilla peut examiner les pixels de la photo."
+            } catch (error: Exception) {
+                status = "Erreur de chargement vision : ${error.message ?: "modèle indisponible"}"
+            } finally {
+                busy = false
+            }
+        }
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Color(0xFF5DE1F2), background = Color(0xFF080D18),
@@ -44,6 +61,15 @@ fun VanillaChatScreen(context: Context, onBack: () -> Unit, onSpeak: (String) ->
                 Text("VANILLA • IA LOCALE", color = Color(0xFF5DE1F2), fontSize = 15.sp)
                 Text("HORS LIGNE", color = Color(0xFF8DA5BD), fontSize = 10.sp)
             }
+            if (initialContext.isNotBlank()) {
+                Surface(color = Color(0xFF18283A), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(10.dp)) {
+                        Text("PHOTO • INDICES LOCAUX", color = Color(0xFF5DE1F2), fontSize = 10.sp)
+                        Text("La photo est envoyée directement au modèle visuel SmolVLM2 hors ligne. Les étiquettes/OCR sont des indices complémentaires.", color = Color(0xFFB7C9D9), fontSize = 11.sp)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
             Surface(color = Color(0xFF18283A), shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
@@ -52,16 +78,16 @@ fun VanillaChatScreen(context: Context, onBack: () -> Unit, onSpeak: (String) ->
                         Spacer(Modifier.height(8.dp))
                         LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                         Spacer(Modifier.height(8.dp))
-                        Text("Qwen2.5 0.5B • GGUF Q4_K_M • environ 491 Mo",
+                        Text(if (imageMode) "SmolVLM2 500M • Q4_K_M + projecteur mmproj • environ 500 Mo" else "Qwen2.5 0.5B • GGUF Q4_K_M • environ 491 Mo",
                             color = Color(0xFFB7C9D9), fontSize = 11.sp)
                         Button(enabled = !busy, onClick = {
                             scope.launch {
                                 busy = true
-                                status = "Téléchargement et préparation du modèle…"
+                                status = "Activation du modèle embarqué…"
                                 try {
-                                    LocalLlmEngine.ensureLoaded(context) { progress = it }
+                                    if (imageMode) LocalVisionEngine.ensureLoaded(context) else LocalLlmEngine.ensureLoaded(context) { progress = it }
                                     modelReady = true
-                                    status = "Modèle chargé. Tu peux discuter hors ligne."
+                                    status = if (imageMode) "Vision locale prête : analyse directe de la photo." else "Modèle prêt. La conversation fonctionne hors ligne."
                                 } catch (error: Exception) {
                                     status = "Erreur : ${error.message ?: "préparation impossible"}"
                                 } finally {
@@ -69,7 +95,7 @@ fun VanillaChatScreen(context: Context, onBack: () -> Unit, onSpeak: (String) ->
                                 }
                             }
                         }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (busy) "PRÉPARATION…" else "TÉLÉCHARGER ET ACTIVER L'IA")
+                            Text(if (busy) "PRÉPARATION…" else "ACTIVER L’IA EMBARQUÉE")
                         }
                     }
                 }
@@ -101,7 +127,7 @@ fun VanillaChatScreen(context: Context, onBack: () -> Unit, onSpeak: (String) ->
                     scope.launch {
                         try {
                             val nextHistory = history + ChatMessage("user", question)
-                            val answer = LocalLlmEngine.answer(nextHistory)
+                            val answer = if (imageMode) LocalVisionEngine.answer(nextHistory, initialImagePath) else LocalLlmEngine.answer(nextHistory)
                             history = nextHistory + ChatMessage("assistant", answer)
                             messages = messages + VanillaUiMessage("assistant", answer)
                             onSpeak(answer)
