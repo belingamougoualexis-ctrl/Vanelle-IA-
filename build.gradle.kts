@@ -16,8 +16,15 @@ tasks.register<Exec>("bootstrapLlamaNative") {
     )
 }
 
+tasks.register<Exec>("patchLlamaMultimodal") {
+    group = "build setup"
+    description = "Exposes the pinned llama.kt mtmd image pipeline through its Kotlin/JNI API."
+    dependsOn(tasks.named("bootstrapLlamaNative"))
+    commandLine("python3", rootProject.file("scripts/patch_llama_multimodal.py").absolutePath)
+}
+
 subprojects {
     tasks.matching { it.name == "preBuild" }.configureEach {
-        dependsOn(rootProject.tasks.named("bootstrapLlamaNative"))
+        dependsOn(rootProject.tasks.named("patchLlamaMultimodal"))
     }
 }
