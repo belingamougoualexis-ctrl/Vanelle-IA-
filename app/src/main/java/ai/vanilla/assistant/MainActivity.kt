@@ -31,7 +31,7 @@ private val Muted = Color(0xFF81766C)
 private val Cream = Color(0xFFF7F3ED)
 private val Paper = Color(0xFFFFFEFC)
 private val Bronze = Color(0xFF9A704E)
-private val Sage = Color(0xFF718575)
+private val SoftAccent = Color(0xFF9A704E)
 private val Line = Color(0xFFE8E0D7)
 private const val GLASSES_MODEL_ASSET = "models/glasses.glb"
 
@@ -58,9 +58,9 @@ private fun VanillaCompanionApp(onOpenBluetooth: () -> Unit) {
     var languageMenu by remember { mutableStateOf(false) }
 
     MaterialTheme(colorScheme = lightColorScheme(
-        primary = Bronze, onPrimary = Color.White, secondary = Sage,
+        primary = Bronze, onPrimary = Color.White, secondary = Bronze,
         background = Cream, surface = Paper, onSurface = Ink, onBackground = Ink,
-        surfaceVariant = Color(0xFFF0EAE2), outline = Line
+        surfaceVariant = Color(0xFFF2EEE8), outline = Line
     )) {
         Scaffold(
             containerColor = Cream,
@@ -96,9 +96,9 @@ private fun VanillaCompanionApp(onOpenBluetooth: () -> Unit) {
                         Text("JARVIS GLASSES · COMPAGNON", fontSize = 9.sp,
                             letterSpacing = 1.2.sp, color = Muted)
                     }
-                    Surface(shape = CircleShape, color = Color(0xFFE9EEE7)) {
+                    Surface(shape = CircleShape, color = Color(0xFFF1EAE2)) {
                         Text("APP", Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
-                            color = Sage, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            color = Bronze, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 when (selectedTab) {
@@ -192,7 +192,7 @@ private fun GlassesHero() {
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.linearGradient(
-                        listOf(Color(0xFFF0E9DF), Color(0xFFD8C9B7), Color(0xFFB9A18A))
+                        listOf(Color(0xFFF0ECE6), Color(0xFFE5DDD3), Color(0xFFD9CFC3))
                     )
                 )
             )
@@ -223,7 +223,7 @@ private fun GlassesHero() {
 
 @Composable
 private fun StatusPill(label: String) {
-    Surface(color = Color(0xFFF4E8DC), shape = RoundedCornerShape(30.dp)) {
+    Surface(color = Color(0xFFF1EAE2), shape = RoundedCornerShape(30.dp)) {
         Text(label, Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             color = Bronze, fontSize = 9.sp, fontWeight = FontWeight.Bold)
     }
@@ -263,10 +263,10 @@ private fun DeviceContent(onOpenBluetooth: () -> Unit) {
             onClick = onOpenBluetooth, modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp)
         ) { Text("Ouvrir les paramètres Bluetooth") }
-        Surface(color = Color(0xFFF2E9DF), shape = RoundedCornerShape(16.dp)) {
+        Surface(color = Color(0xFFF2EEE8), shape = RoundedCornerShape(16.dp)) {
             Text(
                 "La liaison Bluetooth classique permet notamment l’audio. La lecture de batterie et l’envoi de réglages nécessitent le protocole BLE/GATT ou le SDK du fabricant, qui n’est pas encore fourni dans le dépôt.",
-                Modifier.padding(14.dp), color = Color(0xFF765A45),
+                Modifier.padding(14.dp), color = Muted,
                 fontSize = 11.sp, lineHeight = 17.sp
             )
         }
@@ -333,13 +333,13 @@ private fun SettingsContent(
                     assistantEnabled, onAssistantChange)
             }
         }
-        Surface(color = Color(0xFFEAF0E9), shape = RoundedCornerShape(18.dp)) {
+        Surface(color = Color(0xFFF2EEE8), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Préférences enregistrées localement", color = Sage,
+                Text("Préférences enregistrées localement", color = Bronze,
                     fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Text(
                     "Ces choix sont conservés sur le téléphone. Ils ne sont pas encore envoyés aux lunettes : il faudra intégrer le protocole du fabricant pour les synchroniser.",
-                    color = Color(0xFF5F7062), fontSize = 11.sp, lineHeight = 17.sp
+                    color = Muted, fontSize = 11.sp, lineHeight = 17.sp
                 )
             }
         }
