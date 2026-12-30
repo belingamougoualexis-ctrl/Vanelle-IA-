@@ -69,7 +69,7 @@ fun VanillaChatScreen(context: Context, onBack: () -> Unit, onSpeak: (String) ->
                                 }
                             }
                         }, modifier = Modifier.fillMaxWidth()) {
-                            Text(if (busy) "PRÉPARATION…" else "TÉLÉCHARGER ET ACTIVER L'IA")
+                            Text(if (busy) "PRÉPARATION…" else "ACTIVER L’IA EMBARQUÉE")
                         }
                     }
                 }
