@@ -35,6 +35,8 @@ object LocalVisionEngine {
     suspend fun ensureLoaded(context: Context) {
         mutex.withLock {
             if (engine != null) return
+            // Keep only one native language model resident on memory-constrained glasses/tablets.
+            LocalLlmEngine.release()
             val modelDir = File(context.filesDir, "models/vision").apply { mkdirs() }
             val model = copyAsset(context, MODEL_ASSET, File(modelDir, MODEL_NAME), MIN_MODEL_BYTES)
             val projector = copyAsset(context, PROJECTOR_ASSET, File(modelDir, PROJECTOR_NAME), MIN_PROJECTOR_BYTES)
