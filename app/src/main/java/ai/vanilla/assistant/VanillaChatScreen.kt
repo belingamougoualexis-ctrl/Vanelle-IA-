@@ -17,16 +17,16 @@ import kotlinx.coroutines.launch
 private data class VanillaUiMessage(val role: String, val content: String)
 
 @Composable
-fun VanillaChatScreen(context: Context, onBack: () -> Unit, onSpeak: (String) -> Unit, initialPrompt: String = "") {
+fun VanillaChatScreen(context: Context, onBack: () -> Unit, onSpeak: (String) -> Unit, initialPrompt: String = "", initialContext: String = "") {
     var messages by remember {
         mutableStateOf(listOf(VanillaUiMessage("assistant",
             "Salut ! Je suis Vanilla. Mon modèle conversationnel est inclus dans cette version de l’application.")))
     }
-    var history by remember {
+    var history by remember(initialContext) {
         mutableStateOf(listOf(ChatMessage("system",
             "Tu es Vanilla, un assistant utile, prudent et honnête. Réponds en français sauf demande contraire. " +
             "N'invente jamais des faits, des sources, des actions ou des capacités. Si tu ne sais pas, dis-le clairement. " +
-            "Pour les informations récentes ou vérifiables, précise tes limites. Sois concis et demande une précision si nécessaire.")))
+            "Pour les informations récentes ou vérifiables, précise tes limites. Sois concis et demande une précision si nécessaire." + if (initialContext.isNotBlank()) "\n\nCONTEXTE VISUEL INDIRECT : le module local a extrait les indices suivants, et non les pixels de la photo :\n$initialContext\nTraite ces indices comme incertains. Tu n’as pas accès à l’image elle-même : ne prétends pas l’avoir vue, n’invente aucun détail visuel et signale les limites." else "")))
     }
     var prompt by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -44,6 +44,15 @@ fun VanillaChatScreen(context: Context, onBack: () -> Unit, onSpeak: (String) ->
                 TextButton(onClick = onBack) { Text("← RETOUR") }
                 Text("VANILLA • IA LOCALE", color = Color(0xFF5DE1F2), fontSize = 15.sp)
                 Text("HORS LIGNE", color = Color(0xFF8DA5BD), fontSize = 10.sp)
+            }
+            if (initialContext.isNotBlank()) {
+                Surface(color = Color(0xFF18283A), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(10.dp)) {
+                        Text("PHOTO • INDICES LOCAUX", color = Color(0xFF5DE1F2), fontSize = 10.sp)
+                        Text("Vanilla reçoit les étiquettes et le texte OCR, pas les pixels de la photo.", color = Color(0xFFB7C9D9), fontSize = 11.sp)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
             }
             Surface(color = Color(0xFF18283A), shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()) {
