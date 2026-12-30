@@ -42,12 +42,13 @@ private val bg=Color(0xFF080D18); private val panel=Color(0xFF111B2B); private v
 class MainActivity:ComponentActivity(),TextToSpeech.OnInitListener {
  private var tts:TextToSpeech?=null
  private var voiceResult by mutableStateOf("")
+ private var visionResult by mutableStateOf("")
  private var cameraOutputUri:Uri?=null
  private val micPermissionLauncher=registerForActivityResult(ActivityResultContracts.RequestPermission()){granted->if(granted)startOfflineSpeech()else speak("Autorise le microphone pour utiliser la reconnaissance vocale hors ligne.")}
  private val cameraPermissionLauncher=registerForActivityResult(ActivityResultContracts.RequestPermission()){granted->if(granted)launchCamera()else speak("Autorise la caméra pour analyser une image.")}
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState);tts=TextToSpeech(this,this)
-  setContent{VanillaApp(voiceResult=voiceResult,onSpeak={speak(it)},onListen={startSpeech()},onCamera={openCamera()},onTranslate={s,target,done->HybridTranslationEngine.translate(this,s,target,done)})}
+  setContent{VanillaApp(voiceResult=voiceResult,visionResult=visionResult,onSpeak={speak(it)},onListen={startSpeech()},onCamera={openCamera()},onTranslate={s,target,done->HybridTranslationEngine.translate(this,s,target,done)})}
  }
  override fun onInit(status:Int){if(status==TextToSpeech.SUCCESS)tts?.language=Locale.getDefault()}
  private fun speak(s:String){tts?.speak(s,TextToSpeech.QUEUE_FLUSH,null,"vanilla-utterance")}
@@ -75,7 +76,7 @@ class MainActivity:ComponentActivity(),TextToSpeech.OnInitListener {
  private val cameraLauncher=registerForActivityResult(ActivityResultContracts.TakePicture()){saved->
   if(saved){
    val bitmap=cameraOutputUri?.let{uri->contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it)}}
-   if(bitmap!=null)OfflineVisionEngine.analyze(this,bitmap){message->voiceResult=message;speak(message)}
+   if(bitmap!=null)OfflineVisionEngine.analyze(this,bitmap){message->visionResult=message;speak(message)}
    else speak("Impossible de lire la photo capturée.")
   }
  }
@@ -93,7 +94,7 @@ class MainActivity:ComponentActivity(),TextToSpeech.OnInitListener {
  }
  override fun onDestroy(){OfflineSpeechEngine.stop();tts?.shutdown();super.onDestroy()}
 }
-@Composable private fun VanillaApp(voiceResult:String,onSpeak:(String)->Unit,onListen:()->Unit,onCamera:()->Unit,onTranslate:(String,String,(String)->Unit)->Unit){
+@Composable private fun VanillaApp(voiceResult:String,visionResult:String,onSpeak:(String)->Unit,onListen:()->Unit,onCamera:()->Unit,onTranslate:(String,String,(String)->Unit)->Unit){
  var chatOpen by remember{mutableStateOf(false)};var prompt by remember{mutableStateOf("")}
  var result by remember{mutableStateOf("Vanilla est prête. Pose une question ou lance une fonction.")}
  var translating by remember{mutableStateOf(false)};var targetCode by remember{mutableStateOf(TranslateLanguage.FRENCH)}
@@ -101,7 +102,7 @@ class MainActivity:ComponentActivity(),TextToSpeech.OnInitListener {
  LaunchedEffect(voiceResult){if(voiceResult.isNotBlank()){chatOpen=true}}
  MaterialTheme(colorScheme=darkColorScheme(primary=cyan,background=bg,surface=panel)){
   Surface(Modifier.fillMaxSize(),color=bg){
-   if(chatOpen) VanillaChatScreen(context=androidx.compose.ui.platform.LocalContext.current,onBack={chatOpen=false},onSpeak=onSpeak,initialPrompt=voiceResult)
+   if(chatOpen) VanillaChatScreen(context=androidx.compose.ui.platform.LocalContext.current,onBack={chatOpen=false},onSpeak=onSpeak,initialPrompt=if(voiceResult.isNotBlank()) voiceResult else if(visionResult.isNotBlank()) "Aide-moi à interpréter les observations de la photo." else "",initialContext=visionResult)
    else Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF101E33),bg))).verticalScroll(rememberScrollState()).padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
      Column(Modifier.weight(1f)){Text("VANILLA",color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Bold,letterSpacing=3.sp);Text("AI ASSISTANT • SMART GLASSES",color=cyan,fontSize=10.sp)}
@@ -124,6 +125,7 @@ class MainActivity:ComponentActivity(),TextToSpeech.OnInitListener {
     }
     Spacer(Modifier.height(10.dp));OutlinedButton(onClick={if(prompt.isNotBlank()){translating=true;onTranslate(prompt,targetCode){result="Traduction vers "+languageName(targetCode)+" : "+it;translating=false}}},modifier=Modifier.fillMaxWidth()){Text(if(translating)"DÉTECTION + TRADUCTION…" else "↔ TRADUIRE (LANGUE SOURCE AUTO)")}
     Spacer(Modifier.height(10.dp));OutlinedButton(onClick=onCamera,modifier=Modifier.fillMaxWidth()){Text("◎ PRENDRE UNE PHOTO & ANALYSER")}
+    if(visionResult.isNotBlank()){Spacer(Modifier.height(14.dp));Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){Text("OBSERVATIONS DE LA PHOTO",color=cyan,fontSize=11.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.height(8.dp));Text(visionResult,color=Color.White,fontSize=13.sp);Spacer(Modifier.height(8.dp));OutlinedButton(onClick={chatOpen=true},modifier=Modifier.fillMaxWidth()){Text("POSER UNE QUESTION SUR CETTE PHOTO")}}}}
     Spacer(Modifier.height(18.dp));Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){Text("RÉPONSE / RÉSULTAT",color=cyan,fontSize=11.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.height(8.dp));Text(result,color=Color.White,fontSize=14.sp)}}
     Spacer(Modifier.height(14.dp));Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){Tile("◉","VISION","Analyse image",Modifier.weight(1f));Tile("↔","LANGUES","Traduction",Modifier.weight(1f));Tile("⌁","AUDIO","Voix Android",Modifier.weight(1f))}
     Spacer(Modifier.height(18.dp));Text("LOCAL-FIRST • AUCUNE API CLOUD",color=Color(0xFF526B84),fontSize=10.sp)
