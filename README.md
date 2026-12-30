@@ -10,10 +10,9 @@ Native Kotlin + Jetpack Compose app, Android 9+ (API 28), phone-side assistant f
 - Unit tests for basic responder safety.
 - No paid API key or hosted AI backend required for these implemented functions.
 
-## Open-source local conversational AI integration
-- Added the MIT-licensed `dev.ffmpegkit-maintained:llama-android:0.1.1` Android runtime (llama.cpp) and `LocalLlmEngine.kt` for real generative text chat with GGUF model files, fully on-device and without a paid API or hosted inference.
-- Model weights are not included in the app; user must choose/download a GGUF model (typically around 0.4–3 GB for compact models). The engine currently reloads model for each request to simplify native memory management; this is a first integration layer and the Compose chat now exposes a GGUF model import button and a dedicated local-LLM ask button; build and device testing are still pending.
-- The library targets ARM64 only; compatible device/build validation is required.
+## Selected open-source conversational AI project (integration source)
+- Selected SmolChat-Android (Apache-2.0): https://github.com/shubham0204/SmolChat-Android . It is a maintained Android app released on Google Play and GitHub; the project documents offline GGUF chat, model management, custom system prompts/sampling settings, Markdown, voice input, inference benchmarking, and native llama.cpp JNI. Its GitHub page reports 949 stars and 160 forks at research time; releases include performance and stability fixes. This is a real project used/distributed by others, not a bare inference AAR.
+- The previous llama-android AAR integration and our thin LocalLlmEngine wrapper have been removed. SmolChat is the source project to port its native JNI inference module, Kotlin API, model manager and chat flow into Vanilla while preserving the JARVIS GLASSES UI and existing camera/translation features. SmolChat's full app is not a drop-in Gradle library; the source-port still needs to be completed and built/tested. No API/cloud inference is planned.
 
 ## Current limitations
 Not yet a full generative JARVIS. A local LLM needs a model file, inference runtime (e.g. llama.cpp JNI), phone memory/latency/thermal testing, and model license verification. No LLM weights are included. Image labeling is not advanced reasoning/OCR; speech recognition may use Android services. Translation covers the language pairs provided by ML Kit; very low-resource languages and some regional variants may be unavailable. Model packs are downloaded per pair. Bluetooth audio uses Android system routing; no glasses control protocol yet.
