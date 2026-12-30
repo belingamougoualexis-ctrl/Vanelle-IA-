@@ -34,7 +34,7 @@ private val Bronze = Color(0xFF9A704E)
 private val Sage = Color(0xFF718575)
 private val Line = Color(0xFFE8E0D7)
 private const val GLASSES_MODEL_URL =
-    "https://www.innerscene.com/api/library/rimless-glasses-71dc7001/download"
+    "https://grab3d.com/dl/glasses/glasses.glb"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
