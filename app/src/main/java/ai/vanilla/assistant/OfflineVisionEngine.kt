@@ -22,8 +22,9 @@ object OfflineVisionEngine {
             var labeler: com.google.mlkit.vision.label.ImageLabeler? = null
             var tess: TessBaseAPI? = null
             val result = try {
-                labeler = ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
-                val labels = Tasks.await(labeler.process(InputImage.fromBitmap(bitmap, 0)))
+                val activeLabeler = ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
+                labeler = activeLabeler
+                val labels = Tasks.await(activeLabeler.process(InputImage.fromBitmap(bitmap, 0)))
                     .sortedByDescending { it.confidence }.take(6)
                     .joinToString(", ") { "${it.text} (${(it.confidence * 100).toInt()}%)" }
                 val root = File(context.filesDir, "tesseract")
