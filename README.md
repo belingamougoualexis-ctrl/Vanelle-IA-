@@ -40,3 +40,12 @@ Requires JDK 21, Android SDK 36, NDK 27.2.12479018 and CMake 3.31.6. GitHub Acti
 - SMaLL-100 ONNX: MIT, https://huggingface.co/casawolice/small100-onnx
 - llama.kt: Apache-2.0, https://github.com/tensai-app/llama.kt
 - llama.cpp and vendored dependencies retain their own license and attribution files.
+
+
+## Reconnaissance vocale et vision embarquées
+
+- **Parole vers texte (français)** : Vosk Android avec le modèle `vosk-model-small-fr-0.22`, inclus dans les assets de l'APK et exécuté localement. Le micro ne transmet pas l'audio à un service cloud.
+- **OCR français/anglais** : Tesseract 5 via Tesseract4Android, avec les fichiers `fra.traineddata` et `eng.traineddata` embarqués.
+- **Analyse d'image** : ML Kit Image Labeling utilise son modèle bundled et fournit des étiquettes d'objets probables. L'OCR Tesseract lit le texte visible.
+- Les modèles Vosk et Tesseract sont récupérés pendant la compilation CI puis intégrés à l'APK. Aucun téléchargement de modèle n'est requis par l'utilisateur.
+- La capture caméra actuelle utilise l'aperçu bitmap fourni par l'application caméra; une capture haute résolution et la compréhension visuelle descriptive avancée restent des améliorations distinctes.
