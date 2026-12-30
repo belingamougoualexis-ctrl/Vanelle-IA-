@@ -3,7 +3,7 @@ android {
     namespace = "ai.vanilla.assistant"
     compileSdk = 36
     ndkVersion = "27.2.12479018"
-    androidResources { noCompress += listOf("gguf", "onnx", "json") }
+    androidResources { noCompress += listOf("gguf", "onnx", "json", "glb") }
     defaultConfig {
         applicationId = "ai.vanilla.assistant"
         minSdk = 29
@@ -23,6 +23,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
+    implementation("io.github.sceneview:sceneview:4.34.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.10.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
     implementation("com.google.mlkit:translate:17.0.3")
