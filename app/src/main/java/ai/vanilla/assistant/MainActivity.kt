@@ -31,7 +31,6 @@ private val Muted = Color(0xFF81766C)
 private val Cream = Color(0xFFF7F3ED)
 private val Paper = Color(0xFFFFFEFC)
 private val Bronze = Color(0xFF9A704E)
-private val SoftAccent = Color(0xFF9A704E)
 private val Line = Color(0xFFE8E0D7)
 private const val GLASSES_MODEL_ASSET = "models/glasses.glb"
 
