@@ -19,7 +19,7 @@
 - Phone-side AI orchestration must be wired to actual glasses camera/microphone streams and speaker output; the current app UI does not yet prove this full hands-free path.
 - Do not promise zero hallucinations; use uncertainty wording and test factual accuracy.
 
-## Hardware communication still required
+## Immediate next implementation gate\n- The CI workflow no longer references or compiles any Raspberry Pi service.\n- Repository search for Raspberry Pi references in indexed code returned no results after cleanup.\n- Current Bluetooth action still opens Android pairing settings; the app does not yet read bonded-device state or connect to a custom BLE service.\n- Do not implement a guessed camera URL, BLE UUID, microphone endpoint or command set. Hardware protocol work is blocked until the exact glasses model and firmware protocol are supplied.\n\n## Hardware communication still required
 - Identify the exact glasses model and supported Bluetooth audio/BLE GATT and Wi-Fi camera protocols.
 - Implement actual pairing/session state, camera and microphone stream intake, command acknowledgements, audio output routing and battery telemetry where available.
 - Do not fake a connected state or claim sensors work before real hardware verification.
