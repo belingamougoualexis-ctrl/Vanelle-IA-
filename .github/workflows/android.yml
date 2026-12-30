@@ -22,8 +22,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p app/src/main/assets/models/small100 app/src/main/assets/models/vosk-fr app/src/main/assets/models/tessdata
+          mkdir -p app/src/main/assets/models/small100 app/src/main/assets/models/vosk-fr app/src/main/assets/models/tessdata app/src/main/assets/models/vision
           curl --fail --location --retry 3 --output app/src/main/assets/models/qwen2.5-0.5b-instruct-q4_k_m.gguf https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf
+          # Apache-2.0 SmolVLM2 vision model and its matching multimodal projector.
+          curl --fail --location --retry 3 --output app/src/main/assets/models/vision/smolvlm2-500m-q4_k_m.gguf https://huggingface.co/second-state/SmolVLM2-500M-Video-Instruct-GGUF/resolve/main/SmolVLM2-500M-Video-Instruct-Q4_K_M.gguf
+          curl --fail --location --retry 3 --output app/src/main/assets/models/vision/smolvlm2-mmproj-f16.gguf https://huggingface.co/second-state/SmolVLM2-500M-Video-Instruct-GGUF/resolve/main/SmolVLM2-500M-Video-Instruct-mmproj-f16.gguf
           curl --fail --location --retry 3 --output app/src/main/assets/models/small100/encoder_model.onnx https://huggingface.co/casawolice/small100-onnx/resolve/main/onnx/encoder_model.onnx
           curl --fail --location --retry 3 --output app/src/main/assets/models/small100/decoder_model_merged.onnx https://huggingface.co/casawolice/small100-onnx/resolve/main/onnx/decoder_model_merged.onnx
           curl --fail --location --retry 3 --output app/src/main/assets/models/small100/tokenizer.json https://huggingface.co/casawolice/small100-onnx/resolve/main/tokenizer.json
@@ -38,6 +41,8 @@ jobs:
           test "$(stat -c%s app/src/main/assets/models/tessdata/fra.traineddata)" -gt 1000000
           test "$(stat -c%s app/src/main/assets/models/tessdata/eng.traineddata)" -gt 1000000
           test "$(stat -c%s app/src/main/assets/models/qwen2.5-0.5b-instruct-q4_k_m.gguf)" -gt 419430400
+          test "$(stat -c%s app/src/main/assets/models/vision/smolvlm2-500m-q4_k_m.gguf)" -gt 262144000
+          test "$(stat -c%s app/src/main/assets/models/vision/smolvlm2-mmproj-f16.gguf)" -gt 157286400
           test "$(stat -c%s app/src/main/assets/models/small100/encoder_model.onnx)" -gt 1048576
           test "$(stat -c%s app/src/main/assets/models/small100/decoder_model_merged.onnx)" -gt 1048576
           test "$(stat -c%s app/src/main/assets/models/small100/tokenizer.json)" -gt 1024
