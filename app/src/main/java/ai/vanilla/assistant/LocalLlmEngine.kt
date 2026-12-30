@@ -1,49 +1,36 @@
 package ai.vanilla.assistant
 
-import android.content.Context
 import dev.ffmpegkit.llama.Llama
 import dev.ffmpegkit.llama.LlamaConfig
 import java.io.File
 
 /**
- * On-device generative assistant backed by llama.cpp + open GGUF weights.
- * No cloud/API endpoint. User downloads/imports a compatible model separately.
+ * Real generative conversation engine running locally with llama.cpp.
+ * GGUF weights are selected/downloaded separately by the user; no API or cloud inference.
  */
-class LocalLlmEngine(private val context: Context) {
-    private var loadedModel: Any? = null
-    private var loadedPath: String? = null
-
-    suspend fun loadModel(modelFile: File): Result<Unit> = runCatching {
+class LocalLlmEngine {
+    suspend fun ask(modelFile: File, question: String): Result<String> = runCatching {
         require(modelFile.exists() && modelFile.extension.equals("gguf", ignoreCase = true)) {
             "Choisis un fichier modèle GGUF valide."
         }
-        if (loadedPath == modelFile.absolutePath && loadedModel != null) return@runCatching
-        release()
-        val handle = Llama.loadModel(
+        require(question.isNotBlank()) { "Écris une question." }
+
+        // Loading per request keeps native memory ownership simple in this first integration.
+        // Later we can keep the model resident for faster multi-turn conversations.
+        val model = Llama.loadModel(
             modelPath = modelFile.absolutePath,
             config = LlamaConfig(contextSize = 2048, threads = 4)
         )
-        loadedModel = handle
-        loadedPath = modelFile.absolutePath
-    }
-
-    suspend fun ask(question: String, systemPrompt: String = DEFAULT_SYSTEM_PROMPT): Result<String> = runCatching {
-        require(question.isNotBlank()) { "Écris une question." }
-        val model = loadedModel ?: error("Aucun modèle local chargé. Sélectionne d'abord un fichier GGUF.")
-        val answer = Llama.complete(
-            model = model,
-            prompt = question,
-            systemPrompt = systemPrompt,
-            maxTokens = 384
-        )
-        answer.text.trim().ifBlank { "Le modèle n'a pas produit de réponse." }
-    }
-
-    fun release() {
-        val model = loadedModel ?: return
-        runCatching { Llama.releaseModel(model) }
-        loadedModel = null
-        loadedPath = null
+        try {
+            Llama.complete(
+                model = model,
+                prompt = question,
+                systemPrompt = DEFAULT_SYSTEM_PROMPT,
+                maxTokens = 384
+            ).text.trim().ifBlank { "Le modèle n'a pas produit de réponse." }
+        } finally {
+            Llama.releaseModel(model)
+        }
     }
 
     companion object {
