@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -52,7 +53,7 @@ private class OpenRouterChat(context:Context) {
  val client=remember{OpenRouterChat(context)}
  var messages by remember{mutableStateOf(listOf(ChatMessage("assistant","Salut ! Je suis Vanilla. Pose-moi une question pour commencer. Configure ta clé OpenRouter via ⚙ si nécessaire.")))}
  var prompt by remember{mutableStateOf("")};var busy by remember{mutableStateOf(false)}
- var settings by remember{mutableStateOf(false)};var key by remember{mutableStateOf(client.apiKey())}
+ var settings by remember{mutableStateOf(false)};var key by remember{mutableStateOf(client.apiKey())};val scope=rememberCoroutineScope()
  MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xFF5DE1F2),background=Color(0xFF080D18),surface=Color(0xFF111B2B))){
  Column(Modifier.fillMaxSize().padding(14.dp)){
   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){TextButton(onClick=onBack){Text("← RETOUR")};Text("VANILLA • CHAT IA",color=Color(0xFF5DE1F2),fontSize=15.sp);TextButton(onClick={settings=true}){Text("⚙")}}
@@ -60,7 +61,7 @@ private class OpenRouterChat(context:Context) {
    items(messages){m->Surface(color=if(m.role=="user")Color(0xFF17465B)else Color(0xFF111B2B),shape=RoundedCornerShape(15.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text(if(m.role=="user")"TOI" else "VANILLA",color=Color(0xFF5DE1F2),fontSize=10.sp);Spacer(Modifier.height(5.dp));Text(m.content,color=Color.White)}}}
    if(busy)item{Text("Vanilla réfléchit…",color=Color(0xFF8DA5BD))}
   }
-  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedTextField(value=prompt,onValueChange={prompt=it},modifier=Modifier.weight(1f),placeholder={Text("Écris ton message…")},maxLines=4);Button(enabled=!busy&&prompt.isNotBlank(),onClick={val q=prompt.trim();prompt="";messages=messages+ChatMessage("user",q);busy=true;val snapshot=messages.toList(); androidx.compose.runtime.LaunchedEffect(Unit){} }){Text("➤")}}
+  Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){OutlinedTextField(value=prompt,onValueChange={prompt=it},modifier=Modifier.weight(1f),placeholder={Text("Écris ton message…")},maxLines=4);Button(enabled=!busy&&prompt.isNotBlank(),onClick={val q=prompt.trim();prompt="";messages=messages+ChatMessage("user",q);busy=true;val snapshot=messages.toList();scope.launch{val answer=client.reply(snapshot);messages=messages+ChatMessage("assistant",answer);busy=false;onSpeak(answer)} }){Text("➤")}}
  }
  if(settings)AlertDialog(onDismissRequest={settings=false},title={Text("Connexion à l'IA")},text={Column{Text("OpenRouter API key (à créer sur openrouter.ai). La clé reste enregistrée dans les préférences locales de l'app.");Spacer(Modifier.height(8.dp));OutlinedTextField(value=key,onValueChange={key=it},label={Text("Clé API")},singleLine=true)}} ,confirmButton={TextButton(onClick={client.saveKey(key);settings=false}){Text("Enregistrer")}},dismissButton={TextButton(onClick={settings=false}){Text("Annuler")}})
  }
