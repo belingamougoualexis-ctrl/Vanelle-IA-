@@ -3,12 +3,13 @@ android {
     namespace = "ai.vanilla.assistant"
     compileSdk = 36
     ndkVersion = "27.2.12479018"
+    androidResources { noCompress += listOf("gguf", "onnx", "json") }
     defaultConfig {
         applicationId = "ai.vanilla.assistant"
         minSdk = 29
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.4.0"
+        versionCode = 4
+        versionName = "0.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += "arm64-v8a" }
     }
