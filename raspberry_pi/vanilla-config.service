@@ -11,11 +11,12 @@ EnvironmentFile=/etc/vanilla-glasses.env
 ExecStart=/usr/bin/python3 /opt/vanilla-glasses/vanilla_config_server.py --host 0.0.0.0 --port 8765
 Restart=on-failure
 RestartSec=3
+StateDirectory=vanilla-glasses
+Environment=VANILLA_CONFIG_PATH=/var/lib/vanilla-glasses/config.json
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=/home/pi/.config/vanilla-glasses
 
 [Install]
 WantedBy=multi-user.target
