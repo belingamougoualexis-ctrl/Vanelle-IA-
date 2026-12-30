@@ -20,7 +20,7 @@ private data class VanillaUiMessage(val role: String, val content: String)
 fun VanillaChatScreen(context: Context, onBack: () -> Unit, onSpeak: (String) -> Unit) {
     var messages by remember {
         mutableStateOf(listOf(VanillaUiMessage("assistant",
-            "Salut ! Je suis Vanilla. Télécharge mon modèle local une seule fois pour commencer à discuter sans API.")))
+            "Salut ! Je suis Vanilla. Mon modèle conversationnel est inclus dans cette version de l’application.")))
     }
     var history by remember {
         mutableStateOf(listOf(ChatMessage("system",
@@ -32,7 +32,7 @@ fun VanillaChatScreen(context: Context, onBack: () -> Unit, onSpeak: (String) ->
     var busy by remember { mutableStateOf(false) }
     var modelReady by remember { mutableStateOf(LocalLlmEngine.isLoaded()) }
     var progress by remember { mutableFloatStateOf(0f) }
-    var status by remember { mutableStateOf(if (modelReady) "Modèle local prêt." else "Modèle non téléchargé.") }
+    var status by remember { mutableStateOf(if (modelReady) "Modèle local prêt." else "Préparation du modèle inclus dans l’application.") }
     val scope = rememberCoroutineScope()
 
     MaterialTheme(colorScheme = darkColorScheme(
@@ -57,11 +57,11 @@ fun VanillaChatScreen(context: Context, onBack: () -> Unit, onSpeak: (String) ->
                         Button(enabled = !busy, onClick = {
                             scope.launch {
                                 busy = true
-                                status = "Téléchargement et préparation du modèle…"
+                                status = "Activation du modèle embarqué…"
                                 try {
                                     LocalLlmEngine.ensureLoaded(context) { progress = it }
                                     modelReady = true
-                                    status = "Modèle chargé. Tu peux discuter hors ligne."
+                                    status = "Modèle prêt. La conversation fonctionne hors ligne."
                                 } catch (error: Exception) {
                                     status = "Erreur : ${error.message ?: "préparation impossible"}"
                                 } finally {
