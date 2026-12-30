@@ -7,8 +7,13 @@ plugins {
 
 tasks.register<Exec>("bootstrapLlamaNative") {
     group = "build setup"
-    description = "Initializes llama.kt submodules and generates its pinned native llama.cpp sources."
-    commandLine("bash", "-lc", "git submodule update --init --recursive && bash libs/llama.kt/scripts/bootstrap.sh")
+    description = "Initializes llama.kt submodules, vendors native sources and builds the OpenCL loader."
+    commandLine(
+        "bash", "-lc",
+        "git submodule update --init --recursive && " +
+            "bash libs/llama.kt/scripts/bootstrap.sh && " +
+            "bash libs/llama.kt/scripts/build-opencl.sh"
+    )
 }
 
 subprojects {
