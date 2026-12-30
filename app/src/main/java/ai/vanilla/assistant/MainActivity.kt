@@ -38,9 +38,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            VanillaCompanionApp {
-                runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) }
-            }
+            VanillaCompanionApp(
+                onOpenBluetooth = { runCatching { startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } },
+                onOpenWifi = { runCatching { startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) } }
+            )
         }
     }
 }
@@ -267,7 +268,9 @@ private fun DeviceContent(onOpenBluetooth: () -> Unit, onOpenWifi: () -> Unit) {
             onClick = onOpenBluetooth, modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp)
         ) { Text("Ouvrir les paramètres Bluetooth") }
-        OutlinedButton(onClick = onOpenWifi, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Connecter le Wi-Fi caméra JARVIS") }\n        Text("Rejoignez le réseau JARVIS-GLASSES puis vérifiez le flux à 192.168.4.1:81/stream. Le récepteur Android est ajouté ; son affichage et l’envoi des images au modèle de vision restent à raccorder.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)\n        Surface(color = Color(0xFFF2EEE8), shape = RoundedCornerShape(16.dp)) {
+        OutlinedButton(onClick = onOpenWifi, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Connecter le Wi-Fi caméra JARVIS") }
+        Text("Rejoignez le réseau JARVIS-GLASSES puis vérifiez le flux à 192.168.4.1:81/stream. Le récepteur Android est ajouté ; son affichage et l’envoi des images au modèle de vision restent à raccorder.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
+        Surface(color = Color(0xFFF2EEE8), shape = RoundedCornerShape(16.dp)) {
             Text(
                 "La caméra OV3660 de l’ESP32-S3-CAM transmet ses images au téléphone par le Wi-Fi local JARVIS-GLASSES. L’ESP32 fournit le flux MJPEG ; Android reçoit les images et les envoie au moteur de vision. Le Bluetooth reste destiné à l’audio ou à des commandes BLE futures.",
                 Modifier.padding(14.dp), color = Muted,
