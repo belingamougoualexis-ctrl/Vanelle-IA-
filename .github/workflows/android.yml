@@ -58,6 +58,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
+      - name: Validate Raspberry Pi configuration service
+        run: python3 -m py_compile raspberry_pi/vanilla_config_server.py
       - name: Build and test
         run: gradle :app:assembleDebug :app:testDebugUnitTest
       - name: Upload bundled APK
