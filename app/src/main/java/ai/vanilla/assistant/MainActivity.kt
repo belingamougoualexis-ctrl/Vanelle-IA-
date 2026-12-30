@@ -33,8 +33,7 @@ private val Paper = Color(0xFFFFFEFC)
 private val Bronze = Color(0xFF9A704E)
 private val Sage = Color(0xFF718575)
 private val Line = Color(0xFFE8E0D7)
-private const val GLASSES_MODEL_URL =
-    "https://grab3d.com/dl/glasses/glasses.glb"
+private const val GLASSES_MODEL_ASSET = "models/glasses.glb"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -203,7 +202,7 @@ private fun GlassesHero() {
                 isOpaque = false,
                 cameraManipulator = rememberCameraManipulator()
             ) {
-                rememberModelInstance(modelLoader, GLASSES_MODEL_URL)?.let { instance ->
+                rememberModelInstance(modelLoader, GLASSES_MODEL_ASSET)?.let { instance ->
                     ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
                 }
             }
