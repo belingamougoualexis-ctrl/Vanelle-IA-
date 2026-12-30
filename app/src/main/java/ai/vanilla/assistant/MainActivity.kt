@@ -56,7 +56,6 @@ class MainActivity:ComponentActivity(),TextToSpeech.OnInitListener {
   startOfflineSpeech()
  }
  private fun startOfflineSpeech(){
-  speak("Je t'écoute. Parle en français.")
   OfflineSpeechEngine.start(this,object:OfflineSpeechEngine.Listener{
    override fun onText(text:String){voiceResult=text}
    override fun onError(message:String){speak("Reconnaissance vocale : $message")}
@@ -99,10 +98,10 @@ class MainActivity:ComponentActivity(),TextToSpeech.OnInitListener {
  var result by remember{mutableStateOf("Vanilla est prête. Pose une question ou lance une fonction.")}
  var translating by remember{mutableStateOf(false)};var targetCode by remember{mutableStateOf(TranslateLanguage.FRENCH)}
  var languageMenu by remember{mutableStateOf(false)}
- LaunchedEffect(voiceResult){if(voiceResult.isNotBlank()){prompt=voiceResult;result=OfflineAssistant.answer(voiceResult);onSpeak(result)}}
+ LaunchedEffect(voiceResult){if(voiceResult.isNotBlank()){chatOpen=true}}
  MaterialTheme(colorScheme=darkColorScheme(primary=cyan,background=bg,surface=panel)){
   Surface(Modifier.fillMaxSize(),color=bg){
-   if(chatOpen) VanillaChatScreen(context=androidx.compose.ui.platform.LocalContext.current,onBack={chatOpen=false},onSpeak=onSpeak)
+   if(chatOpen) VanillaChatScreen(context=androidx.compose.ui.platform.LocalContext.current,onBack={chatOpen=false},onSpeak=onSpeak,initialPrompt=voiceResult)
    else Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF101E33),bg))).verticalScroll(rememberScrollState()).padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
      Column(Modifier.weight(1f)){Text("VANILLA",color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Bold,letterSpacing=3.sp);Text("AI ASSISTANT • SMART GLASSES",color=cyan,fontSize=10.sp)}
