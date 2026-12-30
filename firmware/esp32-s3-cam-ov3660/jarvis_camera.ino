@@ -17,13 +17,15 @@ static camera_config_t cameraConfig={
  .grab_mode=CAMERA_GRAB_LATEST
 };
 void handleStatus(){
- String j="{\\"device\\":\\"JARVIS-GLASSES\\",\\"chip\\":\\"ESP32-S3\\",\\"camera\\":\\"OV3660\\",\\"wifi\\":\\"AP\\",\\"ip\\":\\"";
- j+=WiFi.softAPIP().toString(); j+="\\",\\"stream\\":\\"http://192.168.4.1:81/stream\\",\\"snapshot\\":\\"http://192.168.4.1/capture\\",\\"resolution\\":\\"VGA\\",\\"ready\\":true}";
+ String j="{\"device\":\"JARVIS-GLASSES\",\"chip\":\"ESP32-S3\",\"camera\":\"OV3660\",\"wifi\":\"AP\",\"ip\":\"";
+ j+=WiFi.softAPIP().toString(); j+="\",\"stream\":\"http://192.168.4.1:81/stream\",\"snapshot\":\"http://192.168.4.1/capture\",\"resolution\":\"VGA\",\"ready\":true}";
  server.send(200,"application/json",j);
 }
 void handleCapture(){
  camera_fb_t *fb=esp_camera_fb_get(); if(!fb){server.send(503,"text/plain","camera_frame_unavailable");return;}
- server.sendHeader("Cache-Control","no-store"); server.send_P(200,"image/jpeg",(const char*)fb->buf,fb->len); esp_camera_fb_return(fb);
+ WiFiClient client=server.client();
+ client.printf("HTTP/1.1 200 OK\\r\\nContent-Type: image/jpeg\\r\\nContent-Length: %u\\r\\nCache-Control: no-store\\r\\nConnection: close\\r\\n\\r\\n",fb->len);
+ client.write(fb->buf,fb->len); esp_camera_fb_return(fb);
 }
 void streamLoop(){
  WiFiClient c=streamServer.available(); if(!c)return;
