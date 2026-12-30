@@ -15,10 +15,10 @@ JNI = SUB / "llama-kt/src/main/cpp/tensai_jni.cpp"
 
 def patch(path: Path, old: str, new: str, label: str, count: int = 1) -> None:
     data = path.read_text(encoding="utf-8")
-    if new in data:
-        return
     found = data.count(old)
     if found < count:
+        if new in data:
+            return
         raise SystemExit(f"{label}: expected {count} source anchor(s), found {found} in {path}")
     path.write_text(data.replace(old, new, count), encoding="utf-8")
 
