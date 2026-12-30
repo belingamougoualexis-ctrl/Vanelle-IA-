@@ -24,6 +24,8 @@ object LocalLlmEngine {
     fun isLoaded(): Boolean = engine != null
 
     suspend fun ensureLoaded(context: Context, onProgress: suspend (Float) -> Unit) {
+        // The 4 GB target should not keep Qwen and SmolVLM2 resident together.
+        LocalVisionEngine.release()
         mutex.withLock {
             if (engine != null) return
             val modelDir = File(context.filesDir, "models").apply { mkdirs() }
