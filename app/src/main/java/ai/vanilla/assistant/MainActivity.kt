@@ -131,7 +131,7 @@ private fun VanillaCompanionApp(onOpenBluetooth: () -> Unit) {
                     )
                 }
                 Text(
-                    "Cette application configure les lunettes. La caméra, le microphone et l’IA embarquée ne sont pas simulés sur le téléphone.",
+                    "Le téléphone est le cerveau de JARVIS : l’application héberge l’IA et traite les données reçues des lunettes connectées.",
                     color = Muted, fontSize = 10.sp, lineHeight = 15.sp,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
@@ -166,7 +166,7 @@ private fun HomeContent(
                 Text("Association à effectuer", color = Ink, fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold)
                 Text(
-                    "L’application n’a pas encore confirmé de liaison avec les lunettes. Associez-les dans les paramètres Bluetooth Android.",
+                    "Connectez les lunettes directement au téléphone. Le téléphone exécute Vanilla AI ; les lunettes fournissent les capteurs et l’audio compatibles.",
                     color = Muted, fontSize = 12.sp, lineHeight = 18.sp
                 )
                 Button(
@@ -254,7 +254,7 @@ private fun QuickTile(
 private fun DeviceContent(onOpenBluetooth: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Vos lunettes", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Text("Visualisez le modèle et préparez l’association avec votre téléphone.",
+        Text("Les lunettes se connectent directement à votre téléphone Android, qui exécute l’assistant Vanilla AI.",
             color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
         GlassesHero()
         InfoRow("01", "Activez le Bluetooth",
@@ -269,7 +269,7 @@ private fun DeviceContent(onOpenBluetooth: () -> Unit) {
         ) { Text("Ouvrir les paramètres Bluetooth") }
         Surface(color = Color(0xFFF2EEE8), shape = RoundedCornerShape(16.dp)) {
             Text(
-                "La liaison Bluetooth classique permet notamment l’audio. La lecture de batterie et l’envoi de réglages nécessitent le protocole BLE/GATT ou le SDK du fabricant, qui n’est pas encore fourni dans le dépôt.",
+                "Le téléphone héberge l’IA, la vision, la traduction et la mémoire. Bluetooth sert à l’association et à l’audio selon le matériel ; la caméra et les commandes de données nécessitent le protocole de connexion Wi-Fi/BLE propre aux lunettes. Le dépôt n’a pas encore les spécifications de ce firmware, donc les fonctions de capteurs ne sont pas prétendues actives.",
                 Modifier.padding(14.dp), color = Muted,
                 fontSize = 11.sp, lineHeight = 17.sp
             )
@@ -306,7 +306,7 @@ private fun SettingsContent(
     )
     Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
         Text("Réglages", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Text("Choisissez les préférences à appliquer lorsque les lunettes seront synchronisées.",
+        Text("Configurez directement sur le téléphone le cerveau JARVIS et les fonctions des lunettes.",
             color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
         Card(shape = RoundedCornerShape(22.dp),
             colors = CardDefaults.cardColors(containerColor = Paper)) {
@@ -341,18 +341,17 @@ private fun SettingsContent(
                     assistantEnabled, onAssistantChange)
             }
         }
-        PiConnectionSettings()
         Surface(color = Color(0xFFF2EEE8), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("Préférences enregistrées localement", color = Bronze,
                     fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Text(
-                    "Ces choix sont conservés sur le téléphone. Utilisez la section de connexion au Raspberry Pi pour les envoyer en Wi-Fi ; la synchronisation n’est confirmée qu’après accusé de réception du Pi. Le transfert BLE attend encore le protocole GATT du matériel.",
+                    "Les réglages sont enregistrés sur le téléphone, qui héberge l’assistant. Leur transmission aux lunettes dépend du protocole BLE/Wi-Fi pris en charge par leur firmware.",
                     color = Muted, fontSize = 11.sp, lineHeight = 17.sp
                 )
             }
         }
-        Text("La caméra, le microphone et les traitements IA restent sur le matériel prévu pour les lunettes ; cette application ne les simule pas.",
+        Text("Vanilla AI tourne sur Android. Pour traiter la caméra et le microphone des lunettes, l’application doit recevoir leur flux réel via leur protocole sans fil compatible.",
             color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
     }
 }
