@@ -17,7 +17,7 @@ import kotlinx.coroutines.launch
 private data class VanillaUiMessage(val role: String, val content: String)
 
 @Composable
-fun VanillaChatScreen(context: Context, onBack: () -> Unit, onSpeak: (String) -> Unit) {
+fun VanillaChatScreen(context: Context, onBack: () -> Unit, onSpeak: (String) -> Unit, initialPrompt: String = "") {
     var messages by remember {
         mutableStateOf(listOf(VanillaUiMessage("assistant",
             "Salut ! Je suis Vanilla. Mon modèle conversationnel est inclus dans cette version de l’application.")))
@@ -34,6 +34,7 @@ fun VanillaChatScreen(context: Context, onBack: () -> Unit, onSpeak: (String) ->
     var progress by remember { mutableFloatStateOf(0f) }
     var status by remember { mutableStateOf(if (modelReady) "Modèle local prêt." else "Préparation du modèle inclus dans l’application.") }
     val scope = rememberCoroutineScope()
+    LaunchedEffect(initialPrompt) { if (initialPrompt.isNotBlank()) prompt = initialPrompt }
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Color(0xFF5DE1F2), background = Color(0xFF080D18),
