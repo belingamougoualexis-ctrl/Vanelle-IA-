@@ -7,10 +7,12 @@
 - CC0 Round Glasses model from Grab3D (about 1 MB, 9,196 triangles and 2K PBR textures). CI downloads it into app assets so the APK can display it offline.
 - No camera or microphone controls are exposed on the phone companion UI.
 
-## Hardware integration still required
-- The branch does not contain the glasses BLE/GATT service UUIDs, characteristic UUIDs, message schema, or vendor SDK.
-- Battery reporting, synchronization of preferences, and hardware command delivery cannot be claimed until the firmware protocol is available and tested.
-- Bluetooth pairing is delegated to Android system settings; it does not prove a custom data connection to the glasses.
+## Hardware integration status
+- Android now has a Wi-Fi settings screen with a Raspberry Pi endpoint and a pairing-token field. The token is not stored on the phone.
+- The client sends the selected assistant, voice, translation and language preferences to POST /api/v1/config and requires an explicit applied=true acknowledgement.
+- The Raspberry Pi HTTP service still needs to be implemented and deployed; end-to-end Wi-Fi synchronization is not yet verified.
+- Bluetooth pairing still opens Android system settings. BLE data transfer, battery telemetry and remote command delivery remain blocked until the actual Pi firmware GATT UUIDs and characteristics are available.
+- See docs/PI_TRANSPORT_PROTOCOL.md for the contract. Do not label either transport connected until a real acknowledgement is received.
 
 ## AI/model pipeline status
 - Qwen2.5, SmolVLM2, SMaLL-100, Vosk and Tesseract integration code exists in this branch.
