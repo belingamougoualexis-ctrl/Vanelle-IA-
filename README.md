@@ -6,6 +6,7 @@ Native Kotlin + Jetpack Compose app, Android 9+ (API 28), phone-side assistant f
 - Compose UI with Android speech recognition intent and Android Text-to-Speech.
 - Camera capture through Android camera intent and on-device ML Kit image labeling. Labels are probabilistic.
 - Multilingual on-device ML Kit translation: source language auto-detected, user selects target from ML Kit's supported language list, translation model downloads once and runs locally; first model download requires internet. This is broad multilingual coverage, not literally every language on Earth.
+- Functional conversation screen added with chat messages, asynchronous AI requests, spoken answers, and OpenRouter model routing (`openrouter/auto`). Users configure their own API key in the chat settings; it is stored in app-private SharedPreferences and is not committed to source.
 - Small deterministic offline responder that explicitly declines unknown questions rather than inventing answers.
 - Unit tests for basic responder safety.
 - No paid API key or hosted AI backend required for these implemented functions.
@@ -18,6 +19,10 @@ Native Kotlin + Jetpack Compose app, Android 9+ (API 28), phone-side assistant f
 - OpenUltron (https://github.com/codeWithNitish01/OpenUltron) is additionally tracked as the requested full conversational assistant candidate, not just an inference engine.
 - Integration tracking and porting checklist: [docs/OPENULTRON_INTEGRATION.md](docs/OPENULTRON_INTEGRATION.md).
 - **OpenUltron is not yet embedded or runnable inside Vanilla AI.** It requires source-level porting, license/dependency review, and Android build/device testing. This commit only records the target and the plan; it does not claim a completed merge.
+
+## Conversational AI setup and limits
+- Open the app's conversational chat screen, tap Settings, and enter an OpenRouter API key created at https://openrouter.ai/ . Internet access and provider/model availability are required for generative replies; provider costs or free-tier limits depend on the selected service. Never paste a key into GitHub or source code.
+- The OpenRouter chat module is integrated, but **the OpenUltron project's own full assistant engine and workflows are not ported**. Chat history currently lives in the active screen session, not durable database storage. No APK build or runtime API test has been performed in this repository-edit session.
 
 ## Current limitations
 Not yet a full generative JARVIS. A local LLM needs a model file, inference runtime (e.g. llama.cpp JNI), phone memory/latency/thermal testing, and model license verification. No LLM weights are included. Image labeling is not advanced reasoning/OCR; speech recognition may use Android services. Translation covers the language pairs provided by ML Kit; very low-resource languages and some regional variants may be unavailable. Model packs are downloaded per pair. Bluetooth audio uses Android system routing; no glasses control protocol yet.
