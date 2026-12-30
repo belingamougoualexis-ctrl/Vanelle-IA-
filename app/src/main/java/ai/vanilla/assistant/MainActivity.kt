@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun VanillaCompanionApp(onOpenBluetooth: () -> Unit) {
+private fun VanillaCompanionApp(onOpenBluetooth: () -> Unit, onOpenWifi: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences("vanilla_companion", 0) }
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -103,7 +103,7 @@ private fun VanillaCompanionApp(onOpenBluetooth: () -> Unit) {
                 }
                 when (selectedTab) {
                     0 -> HomeContent(onOpenBluetooth, { selectedTab = 1 }, { selectedTab = 2 })
-                    1 -> DeviceContent(onOpenBluetooth)
+                    1 -> DeviceContent(onOpenBluetooth, onOpenWifi)
                     else -> SettingsContent(
                         preferredLanguage, { languageMenu = true }, languageMenu,
                         { languageMenu = false },
@@ -251,7 +251,7 @@ private fun QuickTile(
 }
 
 @Composable
-private fun DeviceContent(onOpenBluetooth: () -> Unit) {
+private fun DeviceContent(onOpenBluetooth: () -> Unit, onOpenWifi: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Vos lunettes", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Text("Les lunettes se connectent directement à votre téléphone Android, qui exécute l’assistant Vanilla AI.",
@@ -267,9 +267,9 @@ private fun DeviceContent(onOpenBluetooth: () -> Unit) {
             onClick = onOpenBluetooth, modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp)
         ) { Text("Ouvrir les paramètres Bluetooth") }
-        Surface(color = Color(0xFFF2EEE8), shape = RoundedCornerShape(16.dp)) {
+        OutlinedButton(onClick = onOpenWifi, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Connecter le Wi-Fi caméra JARVIS") }\n        Text("Rejoignez le réseau JARVIS-GLASSES puis vérifiez le flux à 192.168.4.1:81/stream. Le récepteur Android est ajouté ; son affichage et l’envoi des images au modèle de vision restent à raccorder.", color = Muted, fontSize = 11.sp, lineHeight = 16.sp)\n        Surface(color = Color(0xFFF2EEE8), shape = RoundedCornerShape(16.dp)) {
             Text(
-                "Le téléphone héberge l’IA, la vision, la traduction et la mémoire. Bluetooth sert à l’association et à l’audio selon le matériel ; la caméra et les commandes de données nécessitent le protocole de connexion Wi-Fi/BLE propre aux lunettes. Le dépôt n’a pas encore les spécifications de ce firmware, donc les fonctions de capteurs ne sont pas prétendues actives.",
+                "La caméra OV3660 de l’ESP32-S3-CAM transmet ses images au téléphone par le Wi-Fi local JARVIS-GLASSES. L’ESP32 fournit le flux MJPEG ; Android reçoit les images et les envoie au moteur de vision. Le Bluetooth reste destiné à l’audio ou à des commandes BLE futures.",
                 Modifier.padding(14.dp), color = Muted,
                 fontSize = 11.sp, lineHeight = 17.sp
             )
