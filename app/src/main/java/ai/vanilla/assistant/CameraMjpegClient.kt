@@ -28,7 +28,7 @@ class CameraMjpegClient(
                 connection.setRequestProperty("Accept", "multipart/x-mixed-replace")
                 connection.connect()
                 if (connection.responseCode != HttpURLConnection.HTTP_OK)
-                    error("Camera HTTP error: \${connection.responseCode}")
+                    error("Camera HTTP error: ${connection.responseCode}")
                 val input = BufferedInputStream(connection.inputStream)
                 while (running.get()) {
                     val headers = readHeaders(input) ?: break
