@@ -347,7 +347,7 @@ private fun SettingsContent(
                 Text("Préférences enregistrées localement", color = Bronze,
                     fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Text(
-                    "Ces choix sont conservés sur le téléphone. Ils ne sont pas encore envoyés aux lunettes : il faudra intégrer le protocole du fabricant pour les synchroniser.",
+                    "Ces choix sont conservés sur le téléphone. Utilisez la section de connexion au Raspberry Pi pour les envoyer en Wi-Fi ; la synchronisation n’est confirmée qu’après accusé de réception du Pi. Le transfert BLE attend encore le protocole GATT du matériel.",
                     color = Muted, fontSize = 11.sp, lineHeight = 17.sp
                 )
             }
