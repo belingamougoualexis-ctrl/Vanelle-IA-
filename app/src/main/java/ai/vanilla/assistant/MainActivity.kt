@@ -107,7 +107,7 @@ class MainActivity:ComponentActivity(),TextToSpeech.OnInitListener {
  LaunchedEffect(voiceResult){if(voiceResult.isNotBlank()){chatOpen=true}}
  MaterialTheme(colorScheme=darkColorScheme(primary=cyan,background=bg,surface=panel)){
   Surface(Modifier.fillMaxSize(),color=bg){
-   if(chatOpen) VanillaChatScreen(context=androidx.compose.ui.platform.LocalContext.current,onBack={chatOpen=false},onSpeak=onSpeak,initialPrompt=if(voiceResult.isNotBlank()) voiceResult else if(visionResult.isNotBlank()) "Aide-moi à interpréter les observations de la photo." else "",initialContext=visionResult,initialImagePath=visionImagePath)
+   if(chatOpen) VanillaChatScreen(context=androidx.compose.ui.platform.LocalContext.current,onBack={chatOpen=false},onSpeak=onSpeak,initialPrompt=if(voiceResult.isNotBlank()) voiceResult else if(visionResult.isNotBlank()) "Décris cette photo : les objets, la scène, les détails visibles et le texte. Distingue ce qui est certain de ce qui est incertain." else "",initialContext=visionResult,initialImagePath=visionImagePath)
    else Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF101E33),bg))).verticalScroll(rememberScrollState()).padding(22.dp),horizontalAlignment=Alignment.CenterHorizontally){
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
      Column(Modifier.weight(1f)){Text("VANILLA",color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Bold,letterSpacing=3.sp);Text("AI ASSISTANT • SMART GLASSES",color=cyan,fontSize=10.sp)}
