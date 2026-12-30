@@ -11,6 +11,10 @@ import android.provider.MediaStore
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import java.io.File
+import java.io.FileOutputStream
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -38,8 +42,12 @@ private val bg=Color(0xFF080D18); private val panel=Color(0xFF111B2B); private v
 class MainActivity:ComponentActivity(),TextToSpeech.OnInitListener {
  private var tts:TextToSpeech?=null
  private var voiceResult by mutableStateOf("")
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);tts=TextToSpeech(this,this);setContent{VanillaApp(voiceResult=voiceResult,onSpeak={speak(it)},onListen={startSpeech()},onCamera={openCamera()},onTranslate={s,target,done->translateAnyLanguage(s,target,done)})}}
+ private val localLlm=LocalLlmEngine()
+ private var selectedModelFile:File?=null
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);tts=TextToSpeech(this,this);setContent{VanillaApp(voiceResult=voiceResult,onSpeak={speak(it)},onListen={startSpeech()},onCamera={openCamera()},onTranslate={s,target,done->translateAnyLanguage(s,target,done)},onSelectModel={selectGgufModel()},onAskLocal={question,done->val model=selectedModelFile;if(model==null){done("Sélectionne d'abord un modèle GGUF avec le bouton Modèle IA.");return@VanillaApp};lifecycleScope.launch{localLlm.ask(model,question).fold({done(it)},{done("Erreur IA locale : "+(it.message?:"inconnue"))})}})}}
  override fun onInit(status:Int){if(status==TextToSpeech.SUCCESS)tts?.language=Locale.getDefault()}
+ private fun selectGgufModel(){modelPicker.launch(arrayOf("application/octet-stream","application/x-gguf","*/*"))}
+ private val modelPicker=registerForActivityResult(ActivityResultContracts.OpenDocument()){uri->if(uri!=null){try{val dir=File(filesDir,"models").apply{mkdirs()};val dest=File(dir,"vanilla-model.gguf");contentResolver.openInputStream(uri)?.use{input->FileOutputStream(dest).use{output->input.copyTo(output)}};selectedModelFile=dest;voiceResult="Modèle GGUF importé : "+dest.name}catch(e:Exception){voiceResult="Import modèle impossible : "+(e.message?:"")}}}
  private fun speak(s:String){tts?.speak(s,TextToSpeech.QUEUE_FLUSH,null,"vanilla-utterance")}
  private fun startSpeech(){if(ContextCompat.checkSelfPermission(this,Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),41);return};val i=Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply{putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);putExtra(RecognizerIntent.EXTRA_PROMPT,"Parle à Vanilla");putExtra(RecognizerIntent.EXTRA_LANGUAGE,Locale.getDefault())};try{speechLauncher.launch(i)}catch(_:Exception){speak("Reconnaissance vocale indisponible")}}
  private val speechLauncher=registerForActivityResult(ActivityResultContracts.StartActivityForResult()){r->if(r.resultCode==Activity.RESULT_OK){val words=r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull();if(!words.isNullOrBlank())voiceResult=words}}
@@ -68,7 +76,9 @@ class MainActivity:ComponentActivity(),TextToSpeech.OnInitListener {
  Spacer(Modifier.height(18.dp));Text("TON ASSISTANT PERSONNEL",color=Color.White,fontSize=16.sp,fontWeight=FontWeight.SemiBold);Text("Voix • Vision • Traduction hors ligne",color=Color(0xFF8DA5BD),fontSize=12.sp)
  Spacer(Modifier.height(22.dp));Button(onClick=onListen,colors=ButtonDefaults.buttonColors(containerColor=cyan),shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().height(54.dp)){Text("🎙 PARLER À VANILLA",color=bg,fontWeight=FontWeight.Bold)}
  Spacer(Modifier.height(12.dp));OutlinedTextField(value=prompt,onValueChange={prompt=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("Écris ta question ou une phrase…")},shape=RoundedCornerShape(15.dp))
- Spacer(Modifier.height(10.dp));Button(onClick={result=OfflineAssistant.answer(prompt);onSpeak(result)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Text("DEMANDER À VANILLA")}
+ Spacer(Modifier.height(10.dp));Button(onClick={result=OfflineAssistant.answer(prompt);onSpeak(result)},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp)){Text("DEMANDER À VANILLA (MODE SIMPLE)")}
+ Spacer(Modifier.height(10.dp));OutlinedButton(onClick=onSelectModel,modifier=Modifier.fillMaxWidth()){Text("🧠 CHOISIR / IMPORTER UN MODÈLE IA GGUF")}
+ Spacer(Modifier.height(10.dp));Button(onClick={if(prompt.isNotBlank()){result="Vanilla réfléchit localement…";onAskLocal(prompt){result=it;onSpeak(it)}}},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF24566B))){Text("LANCER LA VRAIE IA LOCALE",color=Color.White,fontWeight=FontWeight.Bold)}
  Spacer(Modifier.height(10.dp));Box{OutlinedButton(onClick={languageMenu=true},modifier=Modifier.fillMaxWidth()){Text("LANGUE CIBLE : " + languageName(targetCode) + "  ▾")};DropdownMenu(expanded=languageMenu,onDismissRequest={languageMenu=false}){supportedLanguageCodes().forEach{code->DropdownMenuItem(text={Text(languageName(code))},onClick={targetCode=code;languageMenu=false})}}}
  Spacer(Modifier.height(10.dp));OutlinedButton(onClick={if(prompt.isNotBlank()){translating=true;onTranslate(prompt,targetCode){result="Traduction vers " + languageName(targetCode) + " : " + it;translating=false}}},modifier=Modifier.fillMaxWidth()){Text(if(translating)"DÉTECTION + TRADUCTION…" else "↔ TRADUIRE (LANGUE SOURCE AUTO)")}
  Spacer(Modifier.height(10.dp));OutlinedButton(onClick=onCamera,modifier=Modifier.fillMaxWidth()){Text("◎ PRENDRE UNE PHOTO & ANALYSER")}
