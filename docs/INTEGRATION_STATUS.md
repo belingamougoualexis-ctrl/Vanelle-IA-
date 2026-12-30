@@ -1,17 +1,24 @@
-# Integration status 0.2.1
+# Integration status — Vanilla-AI-bundled-models
 
-## Implemented in this branch
-- Native Compose home screen and Vanilla conversation UI.
-- Chat screen uses the deterministic offline fallback only; no OpenRouter or hosted model endpoint is called.
-- Android speech-recognition intent and Text-to-Speech.
-- Camera intent plus ML Kit image labeling.
-- ML Kit language identification and on-device translation model downloads.
-- Unit tests for safe fallback behavior.
+## Companion application
+- Native Android Kotlin + Jetpack Compose companion UI.
+- Premium warm palette, simplified navigation, saved local preferences.
+- Interactive GLB eyewear viewer powered by SceneView/Filament; users can orbit and zoom.
+- CC0 rimless-glasses model sourced from Innerscene. The current viewer loads the model from the publisher's download endpoint, so first display requires Internet access.
+- No camera or microphone controls are exposed on the phone companion UI.
 
-## Not implemented
-- A complete generative conversational assistant application.
-- SmolChat-Android source port (including its model manager, chat UX, settings, Gradle modules, native llama.cpp and cpu_features dependencies).
-- Bundled model weights, offline ASR, continuous camera, OCR, advanced scene understanding, Bluetooth glasses protocol.
+## Hardware integration still required
+- The branch does not contain the glasses BLE/GATT service UUIDs, characteristic UUIDs, message schema, or vendor SDK.
+- Battery reporting, synchronization of preferences, and hardware command delivery cannot be claimed until the firmware protocol is available and tested.
+- Bluetooth pairing is delegated to Android system settings; it does not prove a custom data connection to the glasses.
+
+## AI/model pipeline status
+- Qwen2.5, SmolVLM2, SMaLL-100, Vosk and Tesseract integration code exists in this branch.
+- Model weights are fetched by the Android CI workflow at build time; they are not present in the Git tree itself.
+- The phone companion screen does not expose camera/microphone/AI actions. Runtime placement of AI workloads on the glasses/Raspberry Pi remains an architecture decision and is not yet validated on physical hardware.
+- Do not promise zero hallucinations; use uncertainty wording and test factual accuracy.
 
 ## Verification
-The source edits in this commit are not a substitute for a successful Android build or a device test. Use the Android CI result for this branch before claiming build success.
+- A push to this branch triggers Android CI: native bootstrap, model asset fetch, debug APK assembly and unit tests.
+- Build status must be checked on the latest workflow run before claiming compilation success.
+- A successful CI build does not replace a real-device test, a Bluetooth firmware test, or a 3D model load test on a device.
