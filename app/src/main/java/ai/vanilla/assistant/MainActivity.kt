@@ -38,6 +38,8 @@ private val bg=Color(0xFF080D18); private val panel=Color(0xFF111B2B); private v
 class MainActivity:ComponentActivity(),TextToSpeech.OnInitListener {
  private var tts:TextToSpeech?=null
  private var voiceResult by mutableStateOf("")
+ private val micPermissionLauncher=registerForActivityResult(ActivityResultContracts.RequestPermission()){granted->if(granted)startOfflineSpeech()else speak("Autorise le microphone pour utiliser la reconnaissance vocale hors ligne.")}
+ private val cameraPermissionLauncher=registerForActivityResult(ActivityResultContracts.RequestPermission()){granted->if(granted)launchCamera()else speak("Autorise la caméra pour analyser une image.")}
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState);tts=TextToSpeech(this,this)
   setContent{VanillaApp(voiceResult=voiceResult,onSpeak={speak(it)},onListen={startSpeech()},onCamera={openCamera()},onTranslate={s,target,done->HybridTranslationEngine.translate(this,s,target,done)})}
@@ -45,29 +47,28 @@ class MainActivity:ComponentActivity(),TextToSpeech.OnInitListener {
  override fun onInit(status:Int){if(status==TextToSpeech.SUCCESS)tts?.language=Locale.getDefault()}
  private fun speak(s:String){tts?.speak(s,TextToSpeech.QUEUE_FLUSH,null,"vanilla-utterance")}
  private fun startSpeech(){
-  if(ContextCompat.checkSelfPermission(this,Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO),41);return}
-  val i=Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply{
-   putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-   putExtra(RecognizerIntent.EXTRA_PROMPT,"Parle à Vanilla");putExtra(RecognizerIntent.EXTRA_LANGUAGE,Locale.getDefault())
-  }
-  try{speechLauncher.launch(i)}catch(_:Exception){speak("Reconnaissance vocale indisponible")}
+  if(ContextCompat.checkSelfPermission(this,Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO);return}
+  startOfflineSpeech()
  }
- private val speechLauncher=registerForActivityResult(ActivityResultContracts.StartActivityForResult()){r->
-  if(r.resultCode==Activity.RESULT_OK){val words=r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull();if(!words.isNullOrBlank())voiceResult=words}
+ private fun startOfflineSpeech(){
+  speak("Je t'écoute. Parle en français.")
+  OfflineSpeechEngine.start(this,object:OfflineSpeechEngine.Listener{
+   override fun onText(text:String){voiceResult=text}
+   override fun onError(message:String){speak("Reconnaissance vocale : $message")}
+  })
  }
  private fun openCamera(){
-  if(ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){requestPermissions(arrayOf(Manifest.permission.CAMERA),42);return}
+  if(ContextCompat.checkSelfPermission(this,Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){cameraPermissionLauncher.launch(Manifest.permission.CAMERA);return}
+  launchCamera()
+ }
+ private fun launchCamera(){
   try{cameraLauncher.launch(Intent(MediaStore.ACTION_IMAGE_CAPTURE))}catch(_:Exception){speak("Caméra non disponible")}
  }
  private val cameraLauncher=registerForActivityResult(ActivityResultContracts.StartActivityForResult()){r->
-  if(r.resultCode==Activity.RESULT_OK){val bitmap=r.data?.extras?.get("data") as? Bitmap;bitmap?.let{
-   val labeler=ImageLabeling.getClient(ImageLabelerOptions.DEFAULT_OPTIONS)
-   labeler.process(InputImage.fromBitmap(it,0)).addOnSuccessListener{labels->
-    val desc=labels.sortedByDescending{it.confidence}.take(4).joinToString{it.text}
-    val msg=if(desc.isBlank())"Je ne peux pas identifier cette image." else "Je vois probablement : $desc. La reconnaissance visuelle peut se tromper."
-    voiceResult=msg;speak(msg)
-   }.addOnFailureListener{voiceResult="Analyse image échouée."}
-  }}
+  if(r.resultCode==Activity.RESULT_OK){
+   val bitmap=r.data?.extras?.get("data") as? Bitmap
+   bitmap?.let{image->OfflineVisionEngine.analyze(this,image){message->voiceResult=message;speak(message)}}
+  }
  }
  private fun translateAnyLanguage(text:String,targetCode:String,done:(String)->Unit){
   val detector=LanguageIdentification.getClient()
@@ -81,7 +82,7 @@ class MainActivity:ComponentActivity(),TextToSpeech.OnInitListener {
    }.addOnFailureListener{done("Téléchargement du modèle requis. Vérifie ta connexion.")}
   }.addOnFailureListener{done("Détection automatique de langue impossible.")}
  }
- override fun onDestroy(){tts?.shutdown();super.onDestroy()}
+ override fun onDestroy(){OfflineSpeechEngine.stop();tts?.shutdown();super.onDestroy()}
 }
 @Composable private fun VanillaApp(voiceResult:String,onSpeak:(String)->Unit,onListen:()->Unit,onCamera:()->Unit,onTranslate:(String,String,(String)->Unit)->Unit){
  var chatOpen by remember{mutableStateOf(false)};var prompt by remember{mutableStateOf("")}
@@ -102,7 +103,7 @@ class MainActivity:ComponentActivity(),TextToSpeech.OnInitListener {
      Box(Modifier.size(120.dp).background(Color(0xFF1D4559),CircleShape),contentAlignment=Alignment.Center){Text("V",color=cyan,fontSize=65.sp,fontWeight=FontWeight.Light)}
     }
     Spacer(Modifier.height(18.dp));Text("TON ASSISTANT PERSONNEL",color=Color.White,fontSize=16.sp,fontWeight=FontWeight.SemiBold)
-    Text("Voix • Vision • Traduction hors ligne",color=Color(0xFF8DA5BD),fontSize=12.sp)
+    Text("Voix française hors ligne • Vision • OCR • Traduction",color=Color(0xFF8DA5BD),fontSize=12.sp)
     Spacer(Modifier.height(22.dp))
     Button(onClick=onListen,colors=ButtonDefaults.buttonColors(containerColor=cyan),shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().height(54.dp)){Text("🎙 PARLER À VANILLA",color=bg,fontWeight=FontWeight.Bold)}
     Spacer(Modifier.height(12.dp));OutlinedTextField(value=prompt,onValueChange={prompt=it},modifier=Modifier.fillMaxWidth(),placeholder={Text("Écris ta question ou une phrase…")},shape=RoundedCornerShape(15.dp))
@@ -117,7 +118,7 @@ class MainActivity:ComponentActivity(),TextToSpeech.OnInitListener {
     Spacer(Modifier.height(18.dp));Card(colors=CardDefaults.cardColors(containerColor=panel),shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()){Column(Modifier.padding(16.dp)){Text("RÉPONSE / RÉSULTAT",color=cyan,fontSize=11.sp,fontWeight=FontWeight.Bold);Spacer(Modifier.height(8.dp));Text(result,color=Color.White,fontSize=14.sp)}}
     Spacer(Modifier.height(14.dp));Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){Tile("◉","VISION","Analyse image",Modifier.weight(1f));Tile("↔","LANGUES","Traduction",Modifier.weight(1f));Tile("⌁","AUDIO","Voix Android",Modifier.weight(1f))}
     Spacer(Modifier.height(18.dp));Text("LOCAL-FIRST • AUCUNE API CLOUD",color=Color(0xFF526B84),fontSize=10.sp)
-    Text("0.2.1 • modèle conversationnel complet à intégrer",color=Color(0xFF526B84),fontSize=10.sp)
+    Text("0.5.0 • reconnaissance vocale et visuelle locale",color=Color(0xFF526B84),fontSize=10.sp)
    }
   }
  }
