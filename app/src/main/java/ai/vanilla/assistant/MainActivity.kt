@@ -149,7 +149,8 @@ private fun HomeContent(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Votre compagnon au quotidien.", color = Muted, fontSize = 14.sp)
-        Text("Les lunettes.\nEn toute simplicité.", color = Ink, fontSize = 30.sp,
+        Text("Les lunettes.
+En toute simplicité.", color = Ink, fontSize = 30.sp,
             lineHeight = 35.sp, fontWeight = FontWeight.Bold)
         GlassesHero()
         Card(
