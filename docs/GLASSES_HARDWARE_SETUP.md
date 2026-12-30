@@ -1,34 +1,21 @@
-# JARVIS GLASSES — hardware integration handoff
+# JARVIS GLASSES — ESP32-S3-CAM OV3660 direct phone link
 
-This app is phone-first. There is no Raspberry Pi or second compute board in the design.
+## Hardware target
+Firmware targets the Waveshare ESP32-S3-CAM-OVxxxx with OV3660 camera pin map. If your carrier board differs, verify GPIO wiring before flashing. OV3660 supports up to 2048×1536 stills; VGA 640×480 JPEG is the live-preview default to reduce Wi-Fi bandwidth and phone AI load.
 
-## Phone responsibilities
-- Run Vanilla AI inference and assistant orchestration.
-- Handle wake/voice commands, speech recognition, vision reasoning, OCR, translation, memory and network access.
-- Play assistant replies through the phone or a supported glasses Bluetooth audio profile.
-- Present truthful connection and sensor readiness; never display a fake connected state.
+## Wi-Fi topology
+- ESP32 creates a 2.4 GHz access point named JARVIS-GLASSES.
+- Default password: JarvisCam-8264. Change it before use.
+- IP: 192.168.4.1.
+- /api/status returns device/camera readiness JSON.
+- /capture returns one JPEG frame.
+- Port 81 /stream serves MJPEG multipart.
+- Android must join this AP. It may report no internet; app can use cellular routing for online services if supported.
+- Android receiver: app/src/main/java/ai/vanilla/assistant/CameraMjpegClient.kt. Frame callback runs on worker thread; stop stream when not needed and handle Bitmap ownership.
 
-## Glasses responsibilities
-Only features exposed by the actual glasses firmware can be used: camera, microphone, Bluetooth audio, BLE controls/telemetry, Wi-Fi camera stream, battery and hardware buttons.
+## Firmware
+firmware/esp32-s3-cam-ov3660/jarvis_camera.ino
+Install Arduino ESP32 core and esp32-camera, select ESP32-S3 Dev Module, enable PSRAM/OPI as appropriate, then flash over USB-C.
 
-## Required hardware details before coding the vendor link
-Please provide the glasses make/model or a photo of the product label/manual, and any companion app name. If available, collect:
-- Bluetooth device name and profile (A2DP/HFP/HSP/LE Audio).
-- Whether the glasses expose BLE GATT; vendor service/characteristic UUIDs and read/write/notify behavior.
-- Camera stream transport (Wi-Fi hotspot, RTSP, HTTP/MJPEG, WebRTC, vendor SDK, or another documented protocol).
-- Camera stream address/authentication and video format/resolution/frame rate.
-- Microphone capture path and whether Android receives it through HFP/LE Audio or a vendor API.
-- Supported control commands and acknowledgements (camera shutter, capture, recording, wake, volume).
-- Battery/charging telemetry format and availability.
-- Firmware version and Android compatibility requirements.
-
-## Integration plan once protocol is known
-1. Implement Android runtime permissions and bonded-device discovery; report pairing separately from data connection.
-2. Implement the documented BLE GATT session and command/notification handling.
-3. Implement camera stream intake over the real supported Wi-Fi/vendor path; never assume Bluetooth carries video.
-4. Route camera frames into the phone-side vision model and microphone/audio into the speech pipeline.
-5. Route assistant speech to the available audio profile and handle reconnect, timeout and permission loss.
-6. Add automated tests for state handling plus real-device tests for pairing, stream continuity, latency, heat, memory and battery.
-
-## Current status
-Android pairing currently opens the system Bluetooth settings. A custom GATT session, camera feed, glasses microphone stream, command channel and sensor telemetry have not been verified. The app must not pretend these are live until tested with the exact glasses.
+## Current limits and validation
+Firmware provides camera transport only, not BLE controls, mic I2S capture or audio response. The source has not been built/flashed/tested on physical hardware. MJPEG is unauthenticated on the local AP; use a unique password and don't bridge to untrusted networks. Android receiver is transport scaffolding; UI network selection and forwarding frames into the vision model remain to be connected. Never show camera connected until /api/status and real frame receipt succeed.
