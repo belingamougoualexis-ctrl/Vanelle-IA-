@@ -52,6 +52,7 @@ private fun VanillaCompanionApp(onOpenBluetooth: () -> Unit) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var preferredLanguage by remember { mutableStateOf(prefs.getString("language", "Français") ?: "Français") }
     var voiceEnabled by remember { mutableStateOf(prefs.getBoolean("voice_enabled", true)) }
+    var voiceControlEnabled by remember { mutableStateOf(prefs.getBoolean("voice_control_enabled", true)) }
     var translationEnabled by remember { mutableStateOf(prefs.getBoolean("translation_enabled", true)) }
     var assistantEnabled by remember { mutableStateOf(prefs.getBoolean("assistant_enabled", true)) }
     var languageMenu by remember { mutableStateOf(false) }
@@ -114,6 +115,10 @@ private fun VanillaCompanionApp(onOpenBluetooth: () -> Unit) {
                         voiceEnabled, {
                             voiceEnabled = it
                             prefs.edit().putBoolean("voice_enabled", it).apply()
+                        },
+                        voiceControlEnabled, {
+                            voiceControlEnabled = it
+                            prefs.edit().putBoolean("voice_control_enabled", it).apply()
                         },
                         translationEnabled, {
                             translationEnabled = it
@@ -291,6 +296,7 @@ private fun SettingsContent(
     preferredLanguage: String, onLanguageClick: () -> Unit, languageMenu: Boolean,
     onDismissLanguage: () -> Unit, onSelectLanguage: (String) -> Unit,
     voiceEnabled: Boolean, onVoiceChange: (Boolean) -> Unit,
+    voiceControlEnabled: Boolean, onVoiceControlChange: (Boolean) -> Unit,
     translationEnabled: Boolean, onTranslationChange: (Boolean) -> Unit,
     assistantEnabled: Boolean, onAssistantChange: (Boolean) -> Unit
 ) {
@@ -322,8 +328,11 @@ private fun SettingsContent(
                     }
                 }
                 HorizontalDivider(color = Line)
-                PreferenceSwitch("Audio vocal", "Préférence audio pour les lunettes",
+                PreferenceSwitch("Réponses vocales", "Vanilla répond dans les haut-parleurs",
                     voiceEnabled, onVoiceChange)
+                HorizontalDivider(color = Line)
+                PreferenceSwitch("Commandes vocales", "Activation et commandes parlées sur les lunettes",
+                    voiceControlEnabled, onVoiceControlChange)
                 HorizontalDivider(color = Line)
                 PreferenceSwitch("Traduction", "Préférence de traduction multilingue",
                     translationEnabled, onTranslationChange)
