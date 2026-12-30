@@ -14,6 +14,11 @@ Native Kotlin + Jetpack Compose app, Android 9+ (API 28), phone-side assistant f
 - Selected SmolChat-Android (Apache-2.0): https://github.com/shubham0204/SmolChat-Android . It is a maintained Android app released on Google Play and GitHub; the project documents offline GGUF chat, model management, custom system prompts/sampling settings, Markdown, voice input, inference benchmarking, and native llama.cpp JNI. Its GitHub page reports 949 stars and 160 forks at research time; releases include performance and stability fixes. This is a real project used/distributed by others, not a bare inference AAR.
 - The previous llama-android AAR integration and our thin LocalLlmEngine wrapper have been removed. SmolChat is the source project to port its native JNI inference module, Kotlin API, model manager and chat flow into Vanilla while preserving the JARVIS GLASSES UI and existing camera/translation features. SmolChat's full app is not a drop-in Gradle library; the source-port still needs to be completed and built/tested. No API/cloud inference is planned.
 
+## OpenUltron assistant integration target
+- OpenUltron (https://github.com/codeWithNitish01/OpenUltron) is additionally tracked as the requested full conversational assistant candidate, not just an inference engine.
+- Integration tracking and porting checklist: [docs/OPENULTRON_INTEGRATION.md](docs/OPENULTRON_INTEGRATION.md).
+- **OpenUltron is not yet embedded or runnable inside Vanilla AI.** It requires source-level porting, license/dependency review, and Android build/device testing. This commit only records the target and the plan; it does not claim a completed merge.
+
 ## Current limitations
 Not yet a full generative JARVIS. A local LLM needs a model file, inference runtime (e.g. llama.cpp JNI), phone memory/latency/thermal testing, and model license verification. No LLM weights are included. Image labeling is not advanced reasoning/OCR; speech recognition may use Android services. Translation covers the language pairs provided by ML Kit; very low-resource languages and some regional variants may be unavailable. Model packs are downloaded per pair. Bluetooth audio uses Android system routing; no glasses control protocol yet.
 
