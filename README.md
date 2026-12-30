@@ -4,6 +4,10 @@ Vanilla AI est l’application Android qui sert à configurer et accompagner les
 
 ## Interface compagnon
 
+- Modèle de lunettes 3D interactif intégré via SceneView/Filament, avec rotation et zoom tactiles.
+- Modèle GLB CC0 de lunettes sans monture fourni par Innerscene ; chargé depuis sa page de téléchargement, donc une connexion Internet est requise pour l’afficher.
+- Rendu adaptatif Compose : l’interface utilise les unités dp et s’adapte aux densités/résolutions Android. « 4K » décrit la qualité des ressources/rendu, pas une résolution forcée sur chaque écran.
+
 - Interface Android native Kotlin + Jetpack Compose.
 - Design clair et chaleureux : ivoire, beige, terracotta et vert sauge, cartes arrondies et ombres douces.
 - Trois espaces simples : Accueil, Lunettes et Réglages.
