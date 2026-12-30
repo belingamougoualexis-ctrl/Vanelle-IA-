@@ -115,7 +115,7 @@ private class Small100Runtime(files: ModelFiles) {
         var current = 2L
         var cached = false
         var past = emptyPast()
-        var lastResult: OrtSession.Result? = null
+        val allResults = ArrayList<OrtSession.Result>()
         try {
             repeat(128) {
                 val feeds = HashMap<String, OnnxTensor>()
@@ -128,8 +128,7 @@ private class Small100Runtime(files: ModelFiles) {
                 )
                 feeds.putAll(past)
                 val result = decoder.run(feeds)
-                lastResult?.close()
-                lastResult = result
+                allResults.add(result)
                 val logits = result[0] as OnnxTensor
                 val next = argmax(logits.floatBuffer, logits.info.shape)
                 if (next == 2L) return tokenizer.decode(generated.toLongArray(), true)
@@ -143,7 +142,7 @@ private class Small100Runtime(files: ModelFiles) {
             }
             return tokenizer.decode(generated.toLongArray(), true)
         } finally {
-            lastResult?.close()
+            allResults.forEach { runCatching { it.close() } }
             encodedResult.close()
             inputTensor.close()
             maskTensor.close()
