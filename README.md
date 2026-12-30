@@ -2,36 +2,35 @@
 
 Native Kotlin + Jetpack Compose app, Android 9+ (API 28), phone-side assistant for smart glasses.
 
-## Implemented in 0.2.0
-- Compose UI with Android speech recognition intent and Android Text-to-Speech.
-- Camera capture through Android camera intent and on-device ML Kit image labeling. Labels are probabilistic.
-- Multilingual on-device ML Kit translation: source language auto-detected, user selects target from ML Kit's supported language list, translation model downloads once and runs locally; first model download requires internet. This is broad multilingual coverage, not literally every language on Earth.
-- Functional conversation screen added with chat messages, asynchronous AI requests, spoken answers, and OpenRouter model routing (`openrouter/auto`). Users configure their own API key in the chat settings; it is stored in app-private SharedPreferences and is not committed to source.
-- Small deterministic offline responder that explicitly declines unknown questions rather than inventing answers.
-- Unit tests for basic responder safety.
-- No paid API key or hosted AI backend required for these implemented functions.
+## Current implementation (0.2.1)
+- Compose interface and Vanilla conversation screen.
+- Android speech-recognition intent and Android Text-to-Speech.
+- Camera capture through Android camera intent and on-device ML Kit image labeling. Labels are probabilistic, not verified facts.
+- Multilingual on-device ML Kit translation. Language detection is automatic; the user chooses a target language from the languages supported by ML Kit. Translation model packs download once and then run locally.
+- Deterministic offline fallback responder. It recognizes a few simple intents and explicitly declines unknown questions.
+- Unit tests for the fallback responder.
 
-## Selected open-source conversational AI project (integration source)
-- Selected SmolChat-Android (Apache-2.0): https://github.com/shubham0204/SmolChat-Android . It is a maintained Android app released on Google Play and GitHub; the project documents offline GGUF chat, model management, custom system prompts/sampling settings, Markdown, voice input, inference benchmarking, and native llama.cpp JNI. Its GitHub page reports 949 stars and 160 forks at research time; releases include performance and stability fixes. This is a real project used/distributed by others, not a bare inference AAR.
-- The previous llama-android AAR integration and our thin LocalLlmEngine wrapper have been removed. SmolChat is the source project to port its native JNI inference module, Kotlin API, model manager and chat flow into Vanilla while preserving the JARVIS GLASSES UI and existing camera/translation features. SmolChat's full app is not a drop-in Gradle library; the source-port still needs to be completed and built/tested. No API/cloud inference is planned.
+## Conversation AI status — important
+The chat interface is present, but a full generative conversational AI is not yet integrated. The fallback is not a language model and must not be presented as one. This branch no longer calls OpenRouter or another hosted AI service and no longer asks for a cloud API key.
 
-## OpenUltron assistant integration target
-- OpenUltron (https://github.com/codeWithNitish01/OpenUltron) is additionally tracked as the requested full conversational assistant candidate, not just an inference engine.
-- Integration tracking and porting checklist: [docs/OPENULTRON_INTEGRATION.md](docs/OPENULTRON_INTEGRATION.md).
-- **OpenUltron is not yet embedded or runnable inside Vanilla AI.** It requires source-level porting, license/dependency review, and Android build/device testing. This commit only records the target and the plan; it does not claim a completed merge.
+## Candidate full conversational app source reviewed
+SmolChat-Android (Apache-2.0): https://github.com/shubham0204/SmolChat-Android
 
-## Conversational AI setup and limits
-- Open the app's conversational chat screen, tap Settings, and enter an OpenRouter API key created at https://openrouter.ai/ . Internet access and provider/model availability are required for generative replies; provider costs or free-tier limits depend on the selected service. Never paste a key into GitHub or source code.
-- The OpenRouter chat module is integrated, but **the OpenUltron project's own full assistant engine and workflows are not ported**. Chat history currently lives in the active screen session, not durable database storage. No APK build or runtime API test has been performed in this repository-edit session.
+SmolChat is a complete Android chat application with local GGUF model management, a chat interface, conversation settings, and offline inference. It is more than a bare inference engine. Its code depends on its own Gradle modules and native llama.cpp/cpu_features submodules. It is not yet ported into this app. A proper source integration must include the app-level chat/model-management code, compatible Gradle dependencies, native submodules, license notices, and an Android build on the target SDK. Merely adding a llama.cpp library or naming SmolChat would not complete that work.
 
 ## Current limitations
-Not yet a full generative JARVIS. A local LLM needs a model file, inference runtime (e.g. llama.cpp JNI), phone memory/latency/thermal testing, and model license verification. No LLM weights are included. Image labeling is not advanced reasoning/OCR; speech recognition may use Android services. Translation covers the language pairs provided by ML Kit; very low-resource languages and some regional variants may be unavailable. Model packs are downloaded per pair. Bluetooth audio uses Android system routing; no glasses control protocol yet.
+- No generative conversational model or model weights are bundled.
+- No offline ASR engine is bundled; the speech recognition intent may use Android services.
+- Camera intent commonly returns a thumbnail; CameraX is required for full-resolution continuous capture.
+- Image labeling is not OCR or advanced scene reasoning.
+- Bluetooth audio routing uses Android system routing; no custom glasses control protocol is implemented.
+- No claim of a successful APK build or runtime device test is made until CI/device results are available.
 
 ## Build
-Open in Android Studio, install Android SDK 36 and JDK 17+. Sync Gradle, run unit tests and assembleDebug from Android Studio. CI workflow is configured on pushes and pull requests.
+Open in Android Studio with JDK 17+ and the Android SDK required by the Gradle configuration. Run unit tests and assembleDebug. The GitHub Actions workflow builds and runs unit tests on pushes and pull requests to Vanilla-AI.
 
-## Open-source integration
-AugmentOS / OpenSourceSmartGlasses and OpenGlass, VisionClaw, Smart-AI-Glasses-Assistant, Horizon AI Glasses, VisionQwen, GlassKit are reference projects, not drop-in Android modules. Each needs source/license/dependency review before porting. ML Kit Translation and Image Labeling are wired as Android dependencies. Offline Translator (DavidVentura/offline-translator) was evaluated as an open-source 62-language Android reference; its GPL-3.0-or-later license and large model/runtime footprint mean we have not imported its source wholesale. Instead, Vanilla now uses ML Kit's language detection and dynamically selectable target language. RTranslator (niedev/RTranslator) is another reference for offline speech translation, with its own model and dependency integration work. No upstream repository was blindly copied.
-
-## Anti-hallucination
-Do not claim image labels are certain. Do not fabricate answers for unknown prompts. Do not store secrets or tokens in source.
+## Anti-hallucination and privacy
+- The offline fallback does not invent answers to unknown prompts.
+- Image labels are always described as probable.
+- No hosted chat API is called and no API key is requested.
+- Do not claim that a model, camera, microphone, or Bluetooth feature works unless it has been tested on the target device.
