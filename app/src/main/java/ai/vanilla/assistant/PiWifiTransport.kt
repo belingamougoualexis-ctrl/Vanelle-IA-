@@ -36,7 +36,7 @@ object PiWifiTransport {
         val payload = JSONObject()
             .put("schema_version", 1)
             .put("assistant_enabled", prefs.getBoolean("assistant_enabled", true))
-            .put("voice_control_enabled", prefs.getBoolean("voice_enabled", true))
+            .put("voice_control_enabled", prefs.getBoolean("voice_control_enabled", true))
             .put("spoken_responses_enabled", prefs.getBoolean("voice_enabled", true))
             .put("translation_enabled", prefs.getBoolean("translation_enabled", true))
             .put("preferred_language", prefs.getString("language", "Français"))
