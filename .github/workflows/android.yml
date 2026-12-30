@@ -44,7 +44,7 @@ jobs:
           curl --fail --location --retry 3 --output app/src/main/assets/models/tessdata/fra.traineddata https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/fra.traineddata
           curl --fail --location --retry 3 --output app/src/main/assets/models/tessdata/eng.traineddata https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata
           test -s app/src/main/assets/models/glasses.glb
-          test "$(stat -c%s app/src/main/assets/models/glasses.glb)" -gt 500000
+          test "$(stat -c%s app/src/main/assets/models/glasses.glb)" -eq 1238456
           test -s app/src/main/assets/models/vosk-fr/conf/model.conf
           test "$(stat -c%s app/src/main/assets/models/tessdata/fra.traineddata)" -gt 1000000
           test "$(stat -c%s app/src/main/assets/models/tessdata/eng.traineddata)" -gt 1000000
