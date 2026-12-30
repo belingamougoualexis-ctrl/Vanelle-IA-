@@ -1,7 +1,7 @@
 name: Android CI
 on:
   push:
-    branches: [ Vanilla-AI ]
+    branches: [ Vanilla-AI, Vanilla-AI-bundled-models ]
   pull_request:
     branches: [ Vanilla-AI ]
 jobs:
@@ -18,8 +18,30 @@ jobs:
       - uses: android-actions/setup-android@v3
       - name: Install Android NDK and CMake
         run: sdkmanager "ndk;27.2.12479018" "cmake;3.31.6" "platforms;android-36"
+      - name: Fetch model weights for APK packaging
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p app/src/main/assets/models/small100
+          curl --fail --location --retry 3 --output app/src/main/assets/models/qwen2.5-0.5b-instruct-q4_k_m.gguf https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf
+          curl --fail --location --retry 3 --output app/src/main/assets/models/small100/encoder_model.onnx https://huggingface.co/casawolice/small100-onnx/resolve/main/onnx/encoder_model.onnx
+          curl --fail --location --retry 3 --output app/src/main/assets/models/small100/decoder_model_merged.onnx https://huggingface.co/casawolice/small100-onnx/resolve/main/onnx/decoder_model_merged.onnx
+          curl --fail --location --retry 3 --output app/src/main/assets/models/small100/tokenizer.json https://huggingface.co/casawolice/small100-onnx/resolve/main/tokenizer.json
+          curl --fail --location --retry 3 --output app/src/main/assets/models/small100/lang_tokens.json https://huggingface.co/casawolice/small100-onnx/resolve/main/lang_tokens.json
+          test "$(stat -c%s app/src/main/assets/models/qwen2.5-0.5b-instruct-q4_k_m.gguf)" -gt 419430400
+          test "$(stat -c%s app/src/main/assets/models/small100/encoder_model.onnx)" -gt 1048576
+          test "$(stat -c%s app/src/main/assets/models/small100/decoder_model_merged.onnx)" -gt 1048576
+          test "$(stat -c%s app/src/main/assets/models/small100/tokenizer.json)" -gt 1024
+          test "$(stat -c%s app/src/main/assets/models/small100/lang_tokens.json)" -gt 1024
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
       - name: Build and test
         run: gradle :app:assembleDebug :app:testDebugUnitTest
+      - name: Upload bundled APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: vanilla-ai-bundled-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
