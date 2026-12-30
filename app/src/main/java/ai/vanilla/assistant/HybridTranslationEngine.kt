@@ -25,9 +25,10 @@ object HybridTranslationEngine {
                 val detector = LanguageIdentification.getClient()
                 val source = try { Tasks.await(detector.identifyLanguage(text)) } finally { detector.close() }
                 val files = ModelFiles(context)
-                if (!files.ready()) files.download()
-                val engine = runtime ?: Small100Runtime(files).also { runtime = it }
-                if (engine.supports(source) && engine.supports(target)) {
+                files.downloadLanguageMap()
+                if (files.supports(source) && files.supports(target)) {
+                    if (!files.ready()) files.downloadModels()
+                    val engine = runtime ?: Small100Runtime(files).also { runtime = it }
                     done("SMaLL-100 · " + source + " → " + target + "\n" + engine.translate(text, target))
                 } else {
                     done("SMaLL-100 ne couvre pas cette paire. Secours ML Kit :\n" + mlkit(text, source, target))
@@ -63,31 +64,39 @@ private class ModelFiles(context: Context) {
     val tokenizer = File(dir, "tokenizer.json")
     val languageMap = File(dir, "lang_tokens.json")
     fun ready() = listOf(encoder, decoder, tokenizer, languageMap).all { it.exists() && it.length() > 0L }
-
-    fun download() {
+    fun supports(code: String): Boolean {
+        if (!languageMap.exists()) return false
+        return JSONObject(languageMap.readText()).getJSONObject("lang_to_id").has(code)
+    }
+    fun downloadLanguageMap() {
+        if (!languageMap.exists() || languageMap.length() == 0L) fetch("lang_tokens.json", languageMap)
+    }
+    fun downloadModels() {
         val files = listOf(
             encoder to "onnx/encoder_model.onnx",
             decoder to "onnx/decoder_model_merged.onnx",
-            tokenizer to "tokenizer.json",
-            languageMap to "lang_tokens.json"
+            tokenizer to "tokenizer.json"
         )
         files.forEach { pair ->
             val target = pair.first
             if (target.exists() && target.length() > 0L) return@forEach
-            val temp = File(dir, target.name + ".part")
-            val connection = URL("https://huggingface.co/casawolice/small100-onnx/resolve/main/" + pair.second)
-                .openConnection() as HttpURLConnection
-            try {
-                connection.connectTimeout = 30000
-                connection.readTimeout = 120000
-                connection.instanceFollowRedirects = true
-                connection.setRequestProperty("User-Agent", "VanillaAI")
-                connection.connect()
-                if (connection.responseCode !in 200..299) throw IllegalStateException("Téléchargement HTTP " + connection.responseCode)
-                connection.inputStream.use { input -> temp.outputStream().use { output -> input.copyTo(output, 1024 * 1024) } }
-                if (temp.length() < 1024L || !temp.renameTo(target)) throw IllegalStateException("Fichier incomplet : " + target.name)
-            } finally { connection.disconnect(); if (temp.exists()) temp.delete() }
+            fetch(pair.second, target)
         }
+    }
+    private fun fetch(remotePath: String, target: File) {
+        val temp = File(dir, target.name + ".part")
+        val connection = URL("https://huggingface.co/casawolice/small100-onnx/resolve/main/" + remotePath)
+            .openConnection() as HttpURLConnection
+        try {
+            connection.connectTimeout = 30000
+            connection.readTimeout = 120000
+            connection.instanceFollowRedirects = true
+            connection.setRequestProperty("User-Agent", "VanillaAI")
+            connection.connect()
+            if (connection.responseCode !in 200..299) throw IllegalStateException("Téléchargement HTTP " + connection.responseCode)
+            connection.inputStream.use { input -> temp.outputStream().use { output -> input.copyTo(output, 1024 * 1024) } }
+            if (temp.length() < 1024L || !temp.renameTo(target)) throw IllegalStateException("Fichier incomplet : " + target.name)
+        } finally { connection.disconnect(); if (temp.exists()) temp.delete() }
     }
 }
 
