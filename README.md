@@ -1,45 +1,59 @@
 # Vanilla AI — Android companion for JARVIS GLASSES
 
-Native Kotlin + Jetpack Compose app, Android 9+ (API 28), phone-side assistant for smart glasses.
+Native Kotlin + Jetpack Compose app, Android 10+ (API 29), phone-side assistant for smart glasses.
 
-## Current implementation (0.3.0)
+## Conversational AI (local, no API)
+
+- Qwen2.5-0.5B-Instruct in GGUF Q4_K_M (approximately 491 MB), Apache-2.0 model license.
+- Native inference through llama.cpp via the Kotlin/Android JNI binding [llama.kt](https://github.com/tensai-app/llama.kt), Apache-2.0.
+- The model is downloaded once, on user request, into app-private storage. After that first download, conversation inference is local and does not require a server, subscription, account, or API key.
+- The app targets arm64-v8a. The llama.kt binding requires Android 10+, Android NDK 27.2.12479018 and JDK 21.
+- The chat includes a conservative system instruction and low-temperature sampling. This reduces variability but cannot guarantee zero hallucinations.
+
+## Native dependency setup
+
+The llama.kt source is pinned as a Git submodule at `libs/llama.kt`. Clone with submodules or run:
+
+```bash
+git submodule update --init --recursive
+bash libs/llama.kt/scripts/bootstrap.sh
+```
+
+Gradle's `preBuild` task runs the native bootstrap automatically. The bootstrap script fetches pinned upstream native sources; the first native build therefore requires an internet connection and can take several minutes.
+
+## Existing capabilities
+
 - Compose interface and Vanilla conversation screen.
 - Android speech-recognition intent and Android Text-to-Speech.
 - Camera capture through Android camera intent and on-device ML Kit image labeling. Labels are probabilistic, not verified facts.
-- Hybrid translation: SMaLL-100 INT8 ONNX is the primary local engine (100 languages); ML Kit Translation is retained as fallback when SMaLL-100 does not cover a language pair or its model cannot run. The SMaLL-100 model files download on first use into app-private storage (about 609 MB), then inference is local.
-- Deterministic offline fallback responder. It recognizes a few simple intents and explicitly declines unknown questions.
-- Unit tests for the fallback responder.
+- Hybrid translation: SMaLL-100 INT8 ONNX is the primary local engine (100 languages); ML Kit is retained as fallback. SMaLL-100 model files download on first use into app-private storage (about 609 MB).
+- Deterministic offline fallback responder remains available outside the generative chat.
 
-## Conversation AI status — important
-The chat interface is present, but a full generative conversational AI is not yet integrated. The fallback is not a language model and must not be presented as one. This branch no longer calls OpenRouter or another hosted AI service and no longer asks for a cloud API key.
+## Important limitations
 
-## Candidate full conversational app source reviewed
-SmolChat-Android (Apache-2.0): https://github.com/shubham0204/SmolChat-Android
-
-SmolChat is a complete Android chat application with local GGUF model management, a chat interface, conversation settings, and offline inference. It is more than a bare inference engine. Its code depends on its own Gradle modules and native llama.cpp/cpu_features submodules. It is not yet ported into this app. A proper source integration must include the app-level chat/model-management code, compatible Gradle dependencies, native submodules, license notices, and an Android build on the target SDK. Merely adding a llama.cpp library or naming SmolChat would not complete that work.
-
-## Current limitations
-- No generative conversational model or model weights are bundled.
-- No offline ASR engine is bundled; the speech recognition intent may use Android services.
-- Camera intent commonly returns a thumbnail; CameraX is required for full-resolution continuous capture.
-- Image labeling is not OCR or advanced scene reasoning.
+- The Qwen model is not bundled in the APK: the user explicitly downloads it once (about 491 MB). The APK therefore remains smaller.
+- Initial model download and native build require internet. After the model is installed, LLM inference is local.
+- Qwen 0.5B is a small model. It is useful for basic conversations, but is not equivalent to a large cloud assistant and may make mistakes.
+- Model inference is currently CPU-only for compatibility. Performance and memory use must be measured on the actual phone and Raspberry Pi 5.
+- No real-device inference test or successful CI result is claimed until the new workflow passes and the app is exercised on hardware.
+- The current speech-recognition intent may use Android services; it is not yet a bundled offline ASR engine.
+- Camera intent commonly returns a thumbnail; image labeling is not OCR or advanced scene reasoning.
 - Bluetooth audio routing uses Android system routing; no custom glasses control protocol is implemented.
-- No claim of a successful APK build or runtime device test is made until CI/device results are available.
 
-## Build
-Open in Android Studio with JDK 17+ and the Android SDK required by the Gradle configuration. Run unit tests and assembleDebug. The GitHub Actions workflow builds and runs unit tests on pushes and pull requests to Vanilla-AI.
+## Translation
 
-## Anti-hallucination and privacy
-- The offline fallback does not invent answers to unknown prompts.
-- Image labels are always described as probable.
-- No hosted chat API is called and no API key is requested.
-- Do not claim that a model, camera, microphone, or Bluetooth feature works unless it has been tested on the target device.
-
-
-## Translation engines (0.3.0)
 - Primary engine: [SMaLL-100 ONNX INT8](https://huggingface.co/casawolice/small100-onnx), MIT-licensed, direct translation among 100 languages.
 - Android runtime: ONNX Runtime Android 1.20.0 and DJL Hugging Face tokenizers 0.30.0.
-- The encoder, merged decoder, tokenizer and language-token map download on first translation to the app-private `files/small100` directory. They are not bundled in the APK. Allow approximately 609 MB plus temporary download space and an internet connection for initial setup.
+- The encoder, merged decoder, tokenizer and language-token map download on first use to app-private storage. Allow approximately 609 MB plus temporary download space and an internet connection for initial setup.
 - After successful download, SMaLL-100 is intended to translate offline. ML Kit remains as a secondary engine and may download its own language packs.
-- Source-language identification currently uses ML Kit. Translation is probabilistic; verify important results.
-- The Android SMaLL-100 inference loop is adapted from the model publisher's reference implementation. A successful Android CI build and real-device inference test are still required before calling this integration verified.
+
+## Build and test
+
+Requires JDK 21, Android SDK 36, NDK 27.2.12479018 and CMake 3.31.6. GitHub Actions runs `gradle :app:assembleDebug :app:testDebugUnitTest` on pushes and pull requests to `Vanilla-AI`.
+
+## Licenses
+
+- Vanilla AI app code: repository license / project notices.
+- Qwen2.5-0.5B-Instruct GGUF: Apache-2.0, model repository: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF
+- llama.kt: Apache-2.0, source: https://github.com/tensai-app/llama.kt
+- llama.cpp and its vendored dependencies retain their own license and attribution files in the submodule.

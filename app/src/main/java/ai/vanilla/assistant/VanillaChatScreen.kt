@@ -11,20 +11,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.tensai.llamakt.ChatMessage
+import kotlinx.coroutines.launch
 
-private data class ChatMessage(val role: String, val content: String)
+private data class VanillaUiMessage(val role: String, val content: String)
 
-/** Privacy-first conversation UI. No hosted model or API key is used in this branch. */
 @Composable
 fun VanillaChatScreen(context: Context, onBack: () -> Unit, onSpeak: (String) -> Unit) {
     var messages by remember {
-        mutableStateOf(listOf(ChatMessage("assistant",
-            "Salut ! Je suis Vanilla. Le chat fonctionne actuellement en mode local limité. " +
-            "Aucun service distant ni clé API n'est utilisé. Le modèle conversationnel complet " +
-            "n'est pas encore intégré à cette version.")))
+        mutableStateOf(listOf(VanillaUiMessage("assistant",
+            "Salut ! Je suis Vanilla. Télécharge mon modèle local une seule fois pour commencer à discuter sans API.")))
+    }
+    var history by remember {
+        mutableStateOf(listOf(ChatMessage("system",
+            "Tu es Vanilla, un assistant utile, prudent et honnête. Réponds en français sauf demande contraire. " +
+            "N'invente jamais des faits, des sources, des actions ou des capacités. Si tu ne sais pas, dis-le clairement. " +
+            "Pour les informations récentes ou vérifiables, précise tes limites. Sois concis et demande une précision si nécessaire.")))
     }
     var prompt by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var modelReady by remember { mutableStateOf(LocalLlmEngine.isLoaded()) }
+    var progress by remember { mutableFloatStateOf(0f) }
+    var status by remember { mutableStateOf(if (modelReady) "Modèle local prêt." else "Modèle non téléchargé.") }
+    val scope = rememberCoroutineScope()
 
     MaterialTheme(colorScheme = darkColorScheme(
         primary = Color(0xFF5DE1F2), background = Color(0xFF080D18),
@@ -32,13 +41,38 @@ fun VanillaChatScreen(context: Context, onBack: () -> Unit, onSpeak: (String) ->
         Column(Modifier.fillMaxSize().padding(14.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = onBack) { Text("← RETOUR") }
-                Text("VANILLA • CHAT LOCAL", color = Color(0xFF5DE1F2), fontSize = 15.sp)
+                Text("VANILLA • IA LOCALE", color = Color(0xFF5DE1F2), fontSize = 15.sp)
                 Text("HORS LIGNE", color = Color(0xFF8DA5BD), fontSize = 10.sp)
             }
             Surface(color = Color(0xFF18283A), shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth()) {
-                Text("Mode de secours local : réponses limitées. Le modèle génératif complet n'est pas encore embarqué.",
-                    color = Color(0xFFFFD58A), fontSize = 12.sp, modifier = Modifier.padding(12.dp))
+                Column(Modifier.padding(12.dp)) {
+                    Text(status, color = Color(0xFFFFD58A), fontSize = 12.sp)
+                    if (!modelReady) {
+                        Spacer(Modifier.height(8.dp))
+                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(8.dp))
+                        Text("Qwen2.5 0.5B • GGUF Q4_K_M • environ 491 Mo",
+                            color = Color(0xFFB7C9D9), fontSize = 11.sp)
+                        Button(enabled = !busy, onClick = {
+                            scope.launch {
+                                busy = true
+                                status = "Téléchargement et préparation du modèle…"
+                                try {
+                                    LocalLlmEngine.ensureLoaded(context) { progress = it }
+                                    modelReady = true
+                                    status = "Modèle chargé. Tu peux discuter hors ligne."
+                                } catch (error: Exception) {
+                                    status = "Erreur : ${error.message ?: "préparation impossible"}"
+                                } finally {
+                                    busy = false
+                                }
+                            }
+                        }, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (busy) "PRÉPARATION…" else "TÉLÉCHARGER ET ACTIVER L'IA")
+                        }
+                    }
+                }
             }
             LazyColumn(Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(vertical = 12.dp),
@@ -54,20 +88,30 @@ fun VanillaChatScreen(context: Context, onBack: () -> Unit, onSpeak: (String) ->
                         }
                     }
                 }
-                if (busy) item { Text("Vanilla prépare la réponse…", color = Color(0xFF8DA5BD)) }
+                if (busy && modelReady) item { Text("Vanilla réfléchit…", color = Color(0xFF8DA5BD)) }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(value = prompt, onValueChange = { prompt = it },
                     modifier = Modifier.weight(1f), placeholder = { Text("Écris ton message…") }, maxLines = 4)
-                Button(enabled = !busy && prompt.isNotBlank(), onClick = {
+                Button(enabled = modelReady && !busy && prompt.isNotBlank(), onClick = {
                     val question = prompt.trim()
                     prompt = ""
-                    messages = messages + ChatMessage("user", question)
+                    messages = messages + VanillaUiMessage("user", question)
                     busy = true
-                    val answer = OfflineAssistant.answer(question)
-                    messages = messages + ChatMessage("assistant", answer)
-                    busy = false
-                    onSpeak(answer)
+                    scope.launch {
+                        try {
+                            val nextHistory = history + ChatMessage("user", question)
+                            val answer = LocalLlmEngine.answer(nextHistory)
+                            history = nextHistory + ChatMessage("assistant", answer)
+                            messages = messages + VanillaUiMessage("assistant", answer)
+                            onSpeak(answer)
+                        } catch (error: Exception) {
+                            messages = messages + VanillaUiMessage("assistant",
+                                "Je n'ai pas pu répondre : ${error.message ?: "erreur du moteur local"}.")
+                        } finally {
+                            busy = false
+                        }
+                    }
                 }) { Text("➤") }
             }
         }
