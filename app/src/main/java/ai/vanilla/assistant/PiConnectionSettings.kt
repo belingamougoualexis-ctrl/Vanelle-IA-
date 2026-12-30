@@ -61,7 +61,7 @@ fun PiConnectionSettings() {
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    "Saisissez l’adresse HTTPS du service Vanilla sur le Pi, ou son adresse IP privée sur votre réseau local. Le jeton est demandé à chaque synchronisation et n’est pas enregistré.",
+                    "Saisissez l’adresse HTTPS du Pi ou son adresse IP privée sur votre Wi-Fi local. Le jeton est demandé à chaque synchronisation et n’est pas enregistré.",
                     color = Color(0xFF81766C),
                     fontSize = 11.sp
                 )
@@ -74,7 +74,7 @@ fun PiConnectionSettings() {
                 },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Adresse du Raspberry Pi") },
-                placeholder = { Text("https://vanilla.local:8443") },
+                placeholder = { Text("http://192.168.1.50:8765") },
                 singleLine = true
             )
             OutlinedTextField(
