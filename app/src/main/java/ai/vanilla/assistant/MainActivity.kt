@@ -21,14 +21,18 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.sceneview.SceneView
+import io.github.sceneview.rememberModelInstance
 
-private val Ink = Color(0xFF34271F)
-private val Muted = Color(0xFF8B7869)
-private val Cream = Color(0xFFFAF6F0)
-private val Paper = Color(0xFFFFFDF9)
-private val Terracotta = Color(0xFFB96F4D)
+private val Ink = Color(0xFF27231F)
+private val Muted = Color(0xFF81766C)
+private val Cream = Color(0xFFF7F3ED)
+private val Paper = Color(0xFFFFFEFC)
+private val Bronze = Color(0xFF9A704E)
 private val Sage = Color(0xFF718575)
-private val Line = Color(0xFFECE1D6)
+private val Line = Color(0xFFE8E0D7)
+private const val GLASSES_MODEL_URL =
+    "https://www.innerscene.com/api/library/rimless-glasses-71dc7001/download"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -53,17 +57,26 @@ private fun VanillaCompanionApp(onOpenBluetooth: () -> Unit) {
     var languageMenu by remember { mutableStateOf(false) }
 
     MaterialTheme(colorScheme = lightColorScheme(
-        primary = Terracotta, onPrimary = Color.White, secondary = Sage,
+        primary = Bronze, onPrimary = Color.White, secondary = Sage,
         background = Cream, surface = Paper, onSurface = Ink, onBackground = Ink,
-        surfaceVariant = Color(0xFFF1E8DE), outline = Line
+        surfaceVariant = Color(0xFFF0EAE2), outline = Line
     )) {
         Scaffold(
             containerColor = Cream,
             bottomBar = {
-                NavigationBar(containerColor = Paper, tonalElevation = 8.dp) {
-                    NavigationBarItem(selectedTab == 0, { selectedTab = 0 }, icon = { Text("⌂", fontSize = 21.sp) }, label = { Text("Accueil") })
-                    NavigationBarItem(selectedTab == 1, { selectedTab = 1 }, icon = { Text("◉", fontSize = 20.sp) }, label = { Text("Lunettes") })
-                    NavigationBarItem(selectedTab == 2, { selectedTab = 2 }, icon = { Text("⚙", fontSize = 19.sp) }, label = { Text("Réglages") })
+                NavigationBar(containerColor = Paper, tonalElevation = 4.dp) {
+                    NavigationBarItem(
+                        selected = selectedTab == 0, onClick = { selectedTab = 0 },
+                        icon = { Text("⌂", fontSize = 21.sp) }, label = { Text("Accueil") }
+                    )
+                    NavigationBarItem(
+                        selected = selectedTab == 1, onClick = { selectedTab = 1 },
+                        icon = { Text("◉", fontSize = 20.sp) }, label = { Text("Lunettes") }
+                    )
+                    NavigationBarItem(
+                        selected = selectedTab == 2, onClick = { selectedTab = 2 },
+                        icon = { Text("⚙", fontSize = 19.sp) }, label = { Text("Réglages") }
+                    )
                 }
             }
         ) { padding ->
@@ -72,29 +85,50 @@ private fun VanillaCompanionApp(onOpenBluetooth: () -> Unit) {
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column {
-                        Text("VANILLA", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp, color = Ink)
-                        Text("COMPAGNON DES LUNETTES", fontSize = 9.sp, letterSpacing = 1.5.sp, color = Muted)
+                Row(
+                    Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("VANILLA", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold,
+                            letterSpacing = 3.sp, color = Ink)
+                        Text("JARVIS GLASSES · COMPAGNON", fontSize = 9.sp,
+                            letterSpacing = 1.2.sp, color = Muted)
                     }
-                    Surface(shape = CircleShape, color = Color(0xFFE8EEE7)) {
-                        Text("APP", Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = Sage, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Surface(shape = CircleShape, color = Color(0xFFE9EEE7)) {
+                        Text("APP", Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
+                            color = Sage, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
                 }
                 when (selectedTab) {
                     0 -> HomeContent(onOpenBluetooth, { selectedTab = 1 }, { selectedTab = 2 })
                     1 -> DeviceContent(onOpenBluetooth)
                     else -> SettingsContent(
-                        preferredLanguage, { languageMenu = true }, languageMenu, { languageMenu = false },
-                        { language -> preferredLanguage = language; prefs.edit().putString("language", language).apply(); languageMenu = false },
-                        voiceEnabled, { voiceEnabled = it; prefs.edit().putBoolean("voice_enabled", it).apply() },
-                        translationEnabled, { translationEnabled = it; prefs.edit().putBoolean("translation_enabled", it).apply() },
-                        assistantEnabled, { assistantEnabled = it; prefs.edit().putBoolean("assistant_enabled", it).apply() }
+                        preferredLanguage, { languageMenu = true }, languageMenu,
+                        { languageMenu = false },
+                        { language ->
+                            preferredLanguage = language
+                            prefs.edit().putString("language", language).apply()
+                            languageMenu = false
+                        },
+                        voiceEnabled, {
+                            voiceEnabled = it
+                            prefs.edit().putBoolean("voice_enabled", it).apply()
+                        },
+                        translationEnabled, {
+                            translationEnabled = it
+                            prefs.edit().putBoolean("translation_enabled", it).apply()
+                        },
+                        assistantEnabled, {
+                            assistantEnabled = it
+                            prefs.edit().putBoolean("assistant_enabled", it).apply()
+                        }
                     )
                 }
                 Text(
-                    "Les préférences sont conservées dans l’application. Leur transfert aux lunettes nécessite la connexion et le protocole compatible.",
-                    color = Muted, fontSize = 10.sp, lineHeight = 15.sp, modifier = Modifier.padding(bottom = 8.dp)
+                    "Cette application configure les lunettes. La caméra, le microphone et l’IA embarquée ne sont pas simulés sur le téléphone.",
+                    color = Muted, fontSize = 10.sp, lineHeight = 15.sp,
+                    modifier = Modifier.padding(bottom = 8.dp)
                 )
             }
         }
@@ -102,57 +136,104 @@ private fun VanillaCompanionApp(onOpenBluetooth: () -> Unit) {
 }
 
 @Composable
-private fun HomeContent(onOpenBluetooth: () -> Unit, onGoDevices: () -> Unit, onGoSettings: () -> Unit) {
+private fun HomeContent(
+    onOpenBluetooth: () -> Unit,
+    onGoDevices: () -> Unit,
+    onGoSettings: () -> Unit
+) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Text("Bonjour !", color = Muted, fontSize = 14.sp)
-        Text("Vos lunettes,\nvotre expérience.", color = Ink, fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.Bold)
+        Text("Votre compagnon au quotidien.", color = Muted, fontSize = 14.sp)
+        Text("Les lunettes.\nEn toute simplicité.", color = Ink, fontSize = 30.sp,
+            lineHeight = 35.sp, fontWeight = FontWeight.Bold)
         GlassesHero()
-        Card(shape = RoundedCornerShape(24.dp), colors = CardDefaults.cardColors(containerColor = Paper), elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)) {
+        Card(
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = Paper),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        ) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("ÉTAT DE L’APPAREIL", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
+                    Text("VOTRE APPAREIL", color = Muted, fontSize = 10.sp,
+                        letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.weight(1f))
-                    Surface(color = Color(0xFFF5E9DF), shape = RoundedCornerShape(30.dp)) {
-                        Text("À CONFIGURER", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = Terracotta, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    }
+                    StatusPill("NON ASSOCIÉ")
                 }
-                Text("Aucune liaison confirmée", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text("Associez vos lunettes depuis les réglages Bluetooth Android pour commencer.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp)
-                Button(onClick = onOpenBluetooth, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Configurer le Bluetooth") }
+                Text("Association à effectuer", color = Ink, fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold)
+                Text(
+                    "L’application n’a pas encore confirmé de liaison avec les lunettes. Associez-les dans les paramètres Bluetooth Android.",
+                    color = Muted, fontSize = 12.sp, lineHeight = 18.sp
+                )
+                Button(
+                    onClick = onOpenBluetooth, modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) { Text("Associer les lunettes") }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            QuickTile("⌁", "Appareil", "Bluetooth", Modifier.weight(1f), onGoDevices)
-            QuickTile("⚙", "Préférences", "Langue et voix", Modifier.weight(1f), onGoSettings)
+            QuickTile("⌁", "Appareil", "Association Bluetooth", Modifier.weight(1f), onGoDevices)
+            QuickTile("⚙", "Préférences", "Langue et fonctions", Modifier.weight(1f), onGoSettings)
         }
-        Text("SIMPLE. ÉLÉGANT. À VOTRE IMAGE.", color = Muted, fontSize = 9.sp, letterSpacing = 1.4.sp)
+        Text("UNE INTERFACE CALME. UN OBJET BIEN CONÇU.", color = Muted,
+            fontSize = 9.sp, letterSpacing = 1.1.sp)
     }
 }
 
 @Composable
 private fun GlassesHero() {
-    Box(
-        Modifier.fillMaxWidth().height(205.dp).shadow(12.dp, RoundedCornerShape(28.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFFE9D4C2), Color(0xFFD3A98D), Color(0xFFB77C60))), RoundedCornerShape(28.dp))
-            .padding(18.dp)
+    Card(
+        modifier = Modifier.fillMaxWidth().height(260.dp),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFE9E1D7)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
     ) {
-        Box(Modifier.size(150.dp).align(Alignment.TopEnd).offset(x = 28.dp, y = (-36).dp).background(Color(0x33FFFFFF), CircleShape))
-        Box(Modifier.size(112.dp).align(Alignment.BottomStart).offset(x = (-40).dp, y = 45.dp).background(Color(0x22FFFFFF), CircleShape))
-        Column(Modifier.align(Alignment.TopStart)) {
-            Text("JARVIS GLASSES", color = Color(0xFF654331), fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            Text("La technologie\nau quotidien.", color = Color(0xFF3D2B21), fontSize = 23.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.fillMaxSize()) {
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.linearGradient(
+                        listOf(Color(0xFFF0E9DF), Color(0xFFD8C9B7), Color(0xFFB9A18A))
+                    )
+                )
+            )
+            SceneView(modifier = Modifier.fillMaxSize()) {
+                rememberModelInstance(modelLoader, GLASSES_MODEL_URL)?.let { instance ->
+                    ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
+                }
+            }
+            Column(
+                Modifier.align(Alignment.BottomStart).padding(17.dp)
+                    .shadow(2.dp, RoundedCornerShape(12.dp))
+                    .background(Color(0xEFFFFFFF), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text("JARVIS GLASSES", color = Ink, fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
+                Text("Modèle 3D interactif · CC0", color = Muted, fontSize = 9.sp)
+            }
         }
-        Text("🕶", Modifier.align(Alignment.BottomEnd).padding(end = 10.dp, bottom = 4.dp), fontSize = 76.sp)
-        Text("ÉDITION COMPAGNON", Modifier.align(Alignment.BottomStart), color = Color(0xFF6C4B39), fontSize = 8.sp, letterSpacing = 1.2.sp)
     }
 }
 
 @Composable
-private fun QuickTile(icon: String, title: String, subtitle: String, modifier: Modifier, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = modifier, shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Paper), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) {
+private fun StatusPill(label: String) {
+    Surface(color = Color(0xFFF4E8DC), shape = RoundedCornerShape(30.dp)) {
+        Text(label, Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            color = Bronze, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun QuickTile(
+    icon: String, title: String, subtitle: String, modifier: Modifier, onClick: () -> Unit
+) {
+    Card(
+        onClick = onClick, modifier = modifier, shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Paper),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
         Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text(icon, color = Terracotta, fontSize = 24.sp)
+            Text(icon, color = Bronze, fontSize = 24.sp)
             Text(title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Text(subtitle, color = Muted, fontSize = 10.sp)
         }
@@ -163,16 +244,24 @@ private fun QuickTile(icon: String, title: String, subtitle: String, modifier: M
 private fun DeviceContent(onOpenBluetooth: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Text("Vos lunettes", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Text("Gérez l’association Bluetooth de vos lunettes avec votre téléphone.", color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        Text("Visualisez le modèle et préparez l’association avec votre téléphone.",
+            color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
         GlassesHero()
-        InfoRow("01", "Activez le Bluetooth", "Vérifiez que le Bluetooth du téléphone est activé.")
-        InfoRow("02", "Mettez les lunettes en mode association", "Suivez la procédure indiquée par le fabricant.")
-        InfoRow("03", "Sélectionnez vos lunettes", "Choisissez-les dans la liste des appareils Android.")
-        Button(onClick = onOpenBluetooth, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Ouvrir les paramètres Bluetooth") }
-        Surface(color = Color(0xFFF3E8DE), shape = RoundedCornerShape(16.dp)) {
+        InfoRow("01", "Activez le Bluetooth",
+            "Vérifiez que le Bluetooth du téléphone est activé.")
+        InfoRow("02", "Préparez les lunettes",
+            "Mettez-les en mode association selon la procédure du fabricant.")
+        InfoRow("03", "Associez-les",
+            "Sélectionnez les lunettes dans la liste des appareils Android.")
+        Button(
+            onClick = onOpenBluetooth, modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp)
+        ) { Text("Ouvrir les paramètres Bluetooth") }
+        Surface(color = Color(0xFFF2E9DF), shape = RoundedCornerShape(16.dp)) {
             Text(
-                "Important : le dépôt ne contient pas encore le protocole BLE/GATT du fabricant. L’app peut ouvrir l’association Android, mais ne peut pas encore lire la batterie ni envoyer des réglages propriétaires aux lunettes.",
-                Modifier.padding(14.dp), color = Color(0xFF76523D), fontSize = 11.sp, lineHeight = 17.sp
+                "La liaison Bluetooth classique permet notamment l’audio. La lecture de batterie et l’envoi de réglages nécessitent le protocole BLE/GATT ou le SDK du fabricant, qui n’est pas encore fourni dans le dépôt.",
+                Modifier.padding(14.dp), color = Color(0xFF765A45),
+                fontSize = 11.sp, lineHeight = 17.sp
             )
         }
     }
@@ -181,10 +270,11 @@ private fun DeviceContent(onOpenBluetooth: () -> Unit) {
 @Composable
 private fun InfoRow(number: String, title: String, description: String) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-        Surface(shape = CircleShape, color = Color(0xFFEFE1D5)) {
-            Text(number, Modifier.padding(10.dp), color = Terracotta, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+        Surface(shape = CircleShape, color = Color(0xFFEFE5DA)) {
+            Text(number, Modifier.padding(10.dp), color = Bronze,
+                fontWeight = FontWeight.Bold, fontSize = 11.sp)
         }
-        Column {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Text(description, color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
         }
@@ -199,40 +289,65 @@ private fun SettingsContent(
     translationEnabled: Boolean, onTranslationChange: (Boolean) -> Unit,
     assistantEnabled: Boolean, onAssistantChange: (Boolean) -> Unit
 ) {
-    val languages = listOf("Français", "English", "Español", "Deutsch", "العربية", "Português", "中文", "日本語")
+    val languages = listOf(
+        "Français", "English", "Español", "Deutsch", "العربية",
+        "Português", "中文", "日本語"
+    )
     Column(verticalArrangement = Arrangement.spacedBy(15.dp)) {
-        Text("Préférences", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Text("Personnalisez le comportement souhaité de vos lunettes.", color = Muted, fontSize = 13.sp)
-        Card(shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = Paper)) {
+        Text("Réglages", color = Ink, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text("Choisissez les préférences à appliquer lorsque les lunettes seront synchronisées.",
+            color = Muted, fontSize = 13.sp, lineHeight = 19.sp)
+        Card(shape = RoundedCornerShape(22.dp),
+            colors = CardDefaults.cardColors(containerColor = Paper)) {
             Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("LANGUE", color = Muted, fontSize = 10.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
+                Text("LANGUE DE PRÉFÉRENCE", color = Muted, fontSize = 10.sp,
+                    letterSpacing = 1.2.sp, fontWeight = FontWeight.Bold)
                 Box {
-                    OutlinedButton(onClick = onLanguageClick, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp)) { Text("Langue préférée : $preferredLanguage") }
+                    OutlinedButton(
+                        onClick = onLanguageClick, modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(13.dp)
+                    ) { Text("Langue : $preferredLanguage") }
                     DropdownMenu(expanded = languageMenu, onDismissRequest = onDismissLanguage) {
-                        languages.forEach { language -> DropdownMenuItem(text = { Text(language) }, onClick = { onSelectLanguage(language) }) }
+                        languages.forEach { language ->
+                            DropdownMenuItem(
+                                text = { Text(language) },
+                                onClick = { onSelectLanguage(language) }
+                            )
+                        }
                     }
                 }
                 HorizontalDivider(color = Line)
-                PreferenceSwitch("Assistant vocal", "Préférence d’utilisation de la voix", voiceEnabled, onVoiceChange)
+                PreferenceSwitch("Audio vocal", "Préférence audio pour les lunettes",
+                    voiceEnabled, onVoiceChange)
                 HorizontalDivider(color = Line)
-                PreferenceSwitch("Traduction", "Activer la fonction de traduction", translationEnabled, onTranslationChange)
+                PreferenceSwitch("Traduction", "Préférence de traduction multilingue",
+                    translationEnabled, onTranslationChange)
                 HorizontalDivider(color = Line)
-                PreferenceSwitch("Assistant intelligent", "Autoriser les fonctions IA des lunettes", assistantEnabled, onAssistantChange)
+                PreferenceSwitch("Assistant intelligent", "Préférence d’activation de l’assistant",
+                    assistantEnabled, onAssistantChange)
             }
         }
         Surface(color = Color(0xFFEAF0E9), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("Enregistrement local", color = Sage, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                Text("Ces préférences sont sauvegardées sur le téléphone. Elles ne sont pas encore transmises aux lunettes : le protocole de configuration matériel reste à intégrer.", color = Color(0xFF5F7062), fontSize = 11.sp, lineHeight = 17.sp)
+                Text("Préférences enregistrées localement", color = Sage,
+                    fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(
+                    "Ces choix sont conservés sur le téléphone. Ils ne sont pas encore envoyés aux lunettes : il faudra intégrer le protocole du fabricant pour les synchroniser.",
+                    color = Color(0xFF5F7062), fontSize = 11.sp, lineHeight = 17.sp
+                )
             }
         }
+        Text("La caméra, le microphone et les traitements IA restent sur le matériel prévu pour les lunettes ; cette application ne les simule pas.",
+            color = Muted, fontSize = 11.sp, lineHeight = 16.sp)
     }
 }
 
 @Composable
-private fun PreferenceSwitch(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+private fun PreferenceSwitch(
+    title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit
+) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Text(subtitle, color = Muted, fontSize = 10.sp)
         }
