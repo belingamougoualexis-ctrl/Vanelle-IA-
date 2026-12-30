@@ -13,10 +13,10 @@
 - Intended hardware: Raspberry Pi 5 with camera, microphone, battery and audio output; existing Bluetooth glasses/speaker can be used for audio where compatible.
 - Camera capture, microphone capture, speech recognition, assistant inference, translation and spoken responses belong to the glasses-side runtime, not to the phone companion UI.
 - Android now includes an authenticated Wi-Fi configuration client. It posts versioned settings to the Pi `/api/v1/config` endpoint and accepts success only after an explicit `applied=true` acknowledgement. HTTPS is preferred; HTTP is restricted in app code to private LAN hosts.
-- The Raspberry Pi service endpoint must still be implemented and deployed. Until it exists and is tested, Wi-Fi sync is a configured client path, not a working end-to-end hardware connection.
+- A matching authenticated Python configuration service and systemd unit are now included under `raspberry_pi/`. They must be installed and tested on the actual Pi before end-to-end Wi-Fi sync is considered verified.
 - BLE/GATT data transfer remains gated on the actual firmware UUIDs, characteristics, authentication and command acknowledgements. Android Bluetooth settings currently provide OS-level pairing only.
 
-## Transport protocol\n- See [PI_TRANSPORT_PROTOCOL.md](PI_TRANSPORT_PROTOCOL.md) for the Wi-Fi JSON contract and BLE implementation gate.\n\n## AI and model code in this repository
+## Raspberry Pi configuration service\n- `raspberry_pi/vanilla_config_server.py` receives authenticated settings, validates them and atomically stores the configuration file. Install instructions and a systemd unit are in `raspberry_pi/README.md`. This service is configuration-only; it is not the complete glasses AI runtime.\n\n## Transport protocol\n- See [PI_TRANSPORT_PROTOCOL.md](PI_TRANSPORT_PROTOCOL.md) for the Wi-Fi JSON contract and BLE implementation gate.\n\n## AI and model code in this repository
 - Qwen2.5, SmolVLM2, SMaLL-100, Vosk and Tesseract engine sources are present.
 - The Android CI workflow fetches model weights for packaging; this does not prove those engines are deployed on the Raspberry Pi.
 - Keep text generation, OCR labels and vision output distinguishable; OCR/object labels are fallible hints, not verified facts.
