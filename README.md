@@ -12,7 +12,7 @@ Native Kotlin + Jetpack Compose app, Android 9+ (API 28), phone-side assistant f
 
 ## Open-source local conversational AI integration
 - Added the MIT-licensed `dev.ffmpegkit-maintained:llama-android:0.1.1` Android runtime (llama.cpp) and `LocalLlmEngine.kt` for real generative text chat with GGUF model files, fully on-device and without a paid API or hosted inference.
-- Model weights are not included in the app; user must choose/download a GGUF model (typically around 0.4–3 GB for compact models). The engine currently reloads model for each request to simplify native memory management; this is a first integration layer and still needs wiring into the Compose chat screen, model picker/download flow, build and device testing.
+- Model weights are not included in the app; user must choose/download a GGUF model (typically around 0.4–3 GB for compact models). The engine currently reloads model for each request to simplify native memory management; this is a first integration layer and the Compose chat now exposes a GGUF model import button and a dedicated local-LLM ask button; build and device testing are still pending.
 - The library targets ARM64 only; compatible device/build validation is required.
 
 ## Current limitations
