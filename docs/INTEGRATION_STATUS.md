@@ -10,7 +10,7 @@
 ## Hardware integration status
 - Android now has a Wi-Fi settings screen with a Raspberry Pi endpoint and a pairing-token field. The token is not stored on the phone.
 - The client sends the selected assistant, voice, translation and language preferences to POST /api/v1/config and requires an explicit applied=true acknowledgement.
-- The Raspberry Pi HTTP service still needs to be implemented and deployed; end-to-end Wi-Fi synchronization is not yet verified.
+- A matching Python HTTP configuration service and systemd unit are now included in raspberry_pi/. The service must still be installed and tested on the physical Pi; end-to-end Wi-Fi synchronization is not yet verified.
 - Bluetooth pairing still opens Android system settings. BLE data transfer, battery telemetry and remote command delivery remain blocked until the actual Pi firmware GATT UUIDs and characteristics are available.
 - See docs/PI_TRANSPORT_PROTOCOL.md for the contract. Do not label either transport connected until a real acknowledgement is received.
 
