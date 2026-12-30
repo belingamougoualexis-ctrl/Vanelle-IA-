@@ -183,10 +183,10 @@ private fun HomeContent(
 @Composable
 private fun GlassesHero() {
     Card(
-        modifier = Modifier.fillMaxWidth().height(260.dp),
+        modifier = Modifier.fillMaxWidth().height(310.dp),
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFE9E1D7)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
     ) {
         Box(Modifier.fillMaxSize()) {
             Box(
