@@ -4,7 +4,7 @@
 - Native Android Kotlin + Jetpack Compose companion UI.
 - Premium warm palette, simplified navigation, saved local preferences.
 - Interactive GLB eyewear viewer powered by SceneView/Filament; users can orbit and zoom.
-- CC0 Round Glasses model from Grab3D (about 1 MB, 9,196 triangles and 2K PBR textures). The viewer loads it from the publisher's download endpoint, so display requires Internet access.
+- CC0 Round Glasses model from Grab3D (about 1 MB, 9,196 triangles and 2K PBR textures). CI downloads it into app assets so the APK can display it offline.
 - No camera or microphone controls are exposed on the phone companion UI.
 
 ## Hardware integration still required
