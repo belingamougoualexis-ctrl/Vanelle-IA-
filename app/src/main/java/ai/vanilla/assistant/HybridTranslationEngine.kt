@@ -5,16 +5,14 @@ import ai.djl.huggingface.tokenizers.HuggingFaceTokenizer
 import ai.onnxruntime.*
 import com.google.android.gms.tasks.Tasks
 import com.google.mlkit.nl.languageid.LanguageIdentification
-import com.google.mlkit.nl.translate.*
+import com.google.mlkit.nl.translate.TranslateLanguage
 import org.json.JSONObject
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
 import java.nio.FloatBuffer
 import java.nio.LongBuffer
 import java.util.concurrent.Executors
 
-/** SMaLL-100 is preferred; ML Kit remains a real fallback. Model weights download once. */
+/** SMaLL-100 weights are shipped in the APK. Translation does not download model files. */
 object HybridTranslationEngine {
     private val worker = Executors.newSingleThreadExecutor()
     @Volatile private var runtime: Small100Runtime? = null
@@ -25,35 +23,16 @@ object HybridTranslationEngine {
                 val detector = LanguageIdentification.getClient()
                 val source = try { Tasks.await(detector.identifyLanguage(text)) } finally { detector.close() }
                 val files = ModelFiles(context)
-                files.downloadLanguageMap()
-                if (files.supports(source) && files.supports(target)) {
-                    if (!files.ready()) files.downloadModels()
-                    val engine = runtime ?: Small100Runtime(files).also { runtime = it }
-                    done("SMaLL-100 · " + source + " → " + target + "\n" + engine.translate(text, target))
-                } else {
-                    done("SMaLL-100 ne couvre pas cette paire. Secours ML Kit :\n" + mlkit(text, source, target))
+                if (!files.ready()) throw IllegalStateException("Les poids SMaLL-100 ne sont pas présents dans cette version de l'application.")
+                if (!files.supports(source) || !files.supports(target)) {
+                    throw IllegalArgumentException("Cette langue n'est pas comprise dans les 100 langues embarquées par SMaLL-100.")
                 }
+                val engine = runtime ?: Small100Runtime(files).also { runtime = it }
+                done("SMaLL-100 · $source → $target\n" + engine.translate(text, target))
             } catch (e: Exception) {
-                try {
-                    val detector = LanguageIdentification.getClient()
-                    val source = try { Tasks.await(detector.identifyLanguage(text)) } finally { detector.close() }
-                    done("SMaLL-100 indisponible. Secours ML Kit :\n" + mlkit(text, source, target))
-                } catch (fallback: Exception) {
-                    done("Les deux moteurs ont échoué : " + (fallback.message ?: "erreur inconnue"))
-                }
+                done("Traduction hors ligne impossible : " + (e.message ?: "erreur inconnue"))
             }
         }
-    }
-
-    private fun mlkit(text: String, sourceTag: String, targetTag: String): String {
-        val source = TranslateLanguage.fromLanguageTag(sourceTag) ?: throw IllegalArgumentException("Langue source inconnue")
-        val target = TranslateLanguage.fromLanguageTag(targetTag) ?: throw IllegalArgumentException("Langue cible non prise en charge par ML Kit")
-        if (source == target) return "Le texte semble déjà être dans cette langue."
-        val client = Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(source).setTargetLanguage(target).build())
-        try {
-            Tasks.await(client.downloadModelIfNeeded(DownloadConditions.Builder().build()))
-            return Tasks.await(client.translate(text))
-        } finally { client.close() }
     }
 }
 
@@ -63,41 +42,33 @@ private class ModelFiles(context: Context) {
     val decoder = File(dir, "decoder_model_merged.onnx")
     val tokenizer = File(dir, "tokenizer.json")
     val languageMap = File(dir, "lang_tokens.json")
-    fun ready() = listOf(encoder, decoder, tokenizer, languageMap).all { it.exists() && it.length() > 0L }
-    fun supports(code: String): Boolean {
-        if (!languageMap.exists()) return false
-        return JSONObject(languageMap.readText()).getJSONObject("lang_to_id").has(code)
+    private val assets = context.assets
+
+    init {
+        copyAssetIfMissing("models/small100/encoder_model.onnx", encoder)
+        copyAssetIfMissing("models/small100/decoder_model_merged.onnx", decoder)
+        copyAssetIfMissing("models/small100/tokenizer.json", tokenizer)
+        copyAssetIfMissing("models/small100/lang_tokens.json", languageMap)
     }
-    fun downloadLanguageMap() {
-        if (!languageMap.exists() || languageMap.length() == 0L) fetch("lang_tokens.json", languageMap)
-    }
-    fun downloadModels() {
-        val files = listOf(
-            encoder to "onnx/encoder_model.onnx",
-            decoder to "onnx/decoder_model_merged.onnx",
-            tokenizer to "tokenizer.json"
-        )
-        files.forEach { pair ->
-            val target = pair.first
-            if (target.exists() && target.length() > 0L) return@forEach
-            fetch(pair.second, target)
+
+    private fun copyAssetIfMissing(asset: String, destination: File) {
+        if (destination.exists() && destination.length() > 0L) return
+        val partial = File(destination.parentFile, destination.name + ".part")
+        partial.delete()
+        try {
+            assets.open(asset).use { input -> partial.outputStream().buffered().use { output -> input.copyTo(output, 1024 * 1024) } }
+            if (partial.length() < 1024L || !partial.renameTo(destination)) {
+                throw IllegalStateException("Poids embarqué manquant ou incomplet : $asset")
+            }
+        } catch (error: Exception) {
+            partial.delete()
+            throw error
         }
     }
-    private fun fetch(remotePath: String, target: File) {
-        val temp = File(dir, target.name + ".part")
-        val connection = URL("https://huggingface.co/casawolice/small100-onnx/resolve/main/" + remotePath)
-            .openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = 30000
-            connection.readTimeout = 120000
-            connection.instanceFollowRedirects = true
-            connection.setRequestProperty("User-Agent", "VanillaAI")
-            connection.connect()
-            if (connection.responseCode !in 200..299) throw IllegalStateException("Téléchargement HTTP " + connection.responseCode)
-            connection.inputStream.use { input -> temp.outputStream().use { output -> input.copyTo(output, 1024 * 1024) } }
-            if (temp.length() < 1024L || !temp.renameTo(target)) throw IllegalStateException("Fichier incomplet : " + target.name)
-        } finally { connection.disconnect(); if (temp.exists()) temp.delete() }
-    }
+
+    fun ready() = listOf(encoder, decoder, tokenizer, languageMap).all { it.exists() && it.length() > 0L }
+    fun supports(code: String): Boolean =
+        JSONObject(languageMap.readText()).getJSONObject("lang_to_id").has(code)
 }
 
 private class Small100Runtime(files: ModelFiles) {
@@ -107,8 +78,6 @@ private class Small100Runtime(files: ModelFiles) {
     private val tokenizer = HuggingFaceTokenizer.newInstance(files.tokenizer.inputStream(), null)
     private val languageIds: Map<String, Long> = JSONObject(files.languageMap.readText())
         .getJSONObject("lang_to_id").let { obj -> obj.keys().asSequence().associateWith { obj.getLong(it) } }
-
-    fun supports(code: String) = languageIds.containsKey(code)
 
     fun translate(text: String, target: String): String {
         val encoded = tokenizer.encode(text).ids
