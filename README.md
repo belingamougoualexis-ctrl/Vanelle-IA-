@@ -10,6 +10,11 @@ Native Kotlin + Jetpack Compose app, Android 9+ (API 28), phone-side assistant f
 - Unit tests for basic responder safety.
 - No paid API key or hosted AI backend required for these implemented functions.
 
+## Open-source local conversational AI integration
+- Added the MIT-licensed `dev.ffmpegkit-maintained:llama-android:0.1.1` Android runtime (llama.cpp) and `LocalLlmEngine.kt` for real generative text chat with GGUF model files, fully on-device and without a paid API or hosted inference.
+- Model weights are not included in the app; user must choose/download a GGUF model (typically around 0.4–3 GB for compact models). The engine currently reloads model for each request to simplify native memory management; this is a first integration layer and still needs wiring into the Compose chat screen, model picker/download flow, build and device testing.
+- The library targets ARM64 only; compatible device/build validation is required.
+
 ## Current limitations
 Not yet a full generative JARVIS. A local LLM needs a model file, inference runtime (e.g. llama.cpp JNI), phone memory/latency/thermal testing, and model license verification. No LLM weights are included. Image labeling is not advanced reasoning/OCR; speech recognition may use Android services. Translation covers the language pairs provided by ML Kit; very low-resource languages and some regional variants may be unavailable. Model packs are downloaded per pair. Bluetooth audio uses Android system routing; no glasses control protocol yet.
 
