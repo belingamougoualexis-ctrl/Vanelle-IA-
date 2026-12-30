@@ -1,10 +1,11 @@
 # 3D asset credits
 
-## Rimless glasses
-- Asset: Rimless glasses, GLB (197 KB)
-- Source: Innerscene 3D Parts Library — https://www.innerscene.com/tools/library/3d-parts/rimless-glasses-71dc7001
-- License: CC0 / public domain dedication, as stated on the source page.
-- Runtime download: https://www.innerscene.com/api/library/rimless-glasses-71dc7001/download
-- Integration: SceneView (Filament) in the Android companion UI.
+## Round Glasses
+- Asset: Round Glasses, GLB (approximately 1.0 MB), 9,196 triangles.
+- Source page: https://grab3d.com/models/props/glasses/
+- Direct GLB: https://grab3d.com/dl/glasses/glasses.glb
+- License: CC0 1.0 / public domain dedication, as stated on the source page.
+- Materials: 2K textures (base color, roughness, metallic and normal).
+- Integration: SceneView (Filament) with touch orbit, pan and zoom in the Android companion UI.
 
-The app currently loads the model from the source endpoint instead of storing a binary copy in Git. Internet access is therefore required for the first and subsequent model loads unless an offline asset is added in a later release.
+The model is loaded from the publisher's public download endpoint. Internet access is required to display it; the binary is not committed to Git or bundled in the APK yet.
