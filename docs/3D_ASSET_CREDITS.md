@@ -8,4 +8,4 @@
 - Materials: 2K textures (base color, roughness, metallic and normal).
 - Integration: SceneView (Filament) with touch orbit, pan and zoom in the Android companion UI.
 
-The model is loaded from the publisher's public download endpoint. Internet access is required to display it; the binary is not committed to Git or bundled in the APK yet.
+The Android CI workflow downloads the model into app/src/main/assets/models/glasses.glb before assembling the APK. The binary is not committed to Git; the built APK contains it and can display it offline.
