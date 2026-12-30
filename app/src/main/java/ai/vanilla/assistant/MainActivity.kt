@@ -332,6 +332,7 @@ private fun SettingsContent(
                     assistantEnabled, onAssistantChange)
             }
         }
+        PiConnectionSettings()
         Surface(color = Color(0xFFF2EEE8), shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text("Préférences enregistrées localement", color = Bronze,
