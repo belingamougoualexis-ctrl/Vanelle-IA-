@@ -1,51 +1,49 @@
 # Vanilla AI — Android companion for JARVIS GLASSES
 
-Native Kotlin + Jetpack Compose app, Android 10+ (API 29), phone-side assistant for smart glasses.
+Application Android native Kotlin + Jetpack Compose, API 29+, pensée pour fonctionner localement sur le téléphone/la tablette qui accompagne les lunettes.
 
-## Model packaging policy
+## IA conversationnelle locale
 
-Model weights are downloaded by the GitHub Actions build and packaged inside the APK assets. The installed app does not fetch the Qwen or SMaLL-100 model weights from the network. The first activation copies bundled assets into app-private storage for the native runtimes; this is a local file copy, not a model download.
+- Qwen2.5-0.5B-Instruct GGUF Q4_K_M, embarqué dans les assets de l'APK.
+- Inférence locale via llama.cpp et llama.kt.
+- Aucun appel à une API d'IA cloud n'est nécessaire pour la conversation de base.
+- Le modèle est compact : il reste limité et peut se tromper. Les consignes prudentes ne garantissent pas l'absence d'hallucinations.
 
-The two currently packaged model families require roughly 1.1 GB of raw weights before APK and native-library overhead. Expect a very large APK and substantial install/storage requirements. The GitHub Actions artifact, not the Git repository, carries the assembled binary weights.
+## Compréhension visuelle locale
 
-## Conversational AI (local, no API)
+- SmolVLM2-500M-Video-Instruct GGUF Q4_K_M et son projecteur mmproj F16 correspondant sont ajoutés aux modèles embarqués.
+- Le modèle visuel est distinct de Qwen : le projecteur doit correspondre exactement au modèle SmolVLM2.
+- La couche native llama.cpp/mtmd est déjà présente dans le sous-module llama.kt. Le script `scripts/patch_llama_multimodal.py` expose l'initialisation mtmd et le passage de chemins d'images depuis Kotlin/JNI.
+- Lorsqu'une photo est capturée, Vanilla peut envoyer le fichier image réel au modèle multimodal et recevoir une réponse libre sur la scène, les objets et le texte visible. Les étiquettes ML Kit et l'OCR sont des indices complémentaires, pas le substitut à l'image.
+- Le patch JNI est appliqué après le bootstrap du sous-module, de façon idempotente. Il dépend de la version épinglée de llama.kt et échoue explicitement si les points d'ancrage du code ont changé.
+- Cette intégration doit encore passer la compilation CI et un essai sur appareil. Ne pas considérer la compréhension visuelle comme validée tant que ces tests ne sont pas réussis.
 
-- Qwen2.5-0.5B-Instruct GGUF Q4_K_M (approximately 491 MB), Apache-2.0.
-- Native inference through llama.cpp via the Kotlin/Android JNI binding [llama.kt](https://github.com/tensai-app/llama.kt), Apache-2.0.
-- Model inference is local after installation. The 0.5B model is small and can make mistakes; low-temperature sampling and a cautious prompt reduce but do not eliminate hallucinations.
-- arm64-v8a only; Android 10+, Android NDK 27.2.12479018 and JDK 21.
+## Traduction
 
-## Translation
+- SMaLL-100 ONNX, paquet de traduction multilingue documenté pour 100 langues.
+- ONNX Runtime Android et tokenizer Hugging Face.
+- Les modèles sont copiés depuis les assets locaux ; pas de téléchargement de poids au premier lancement.
+- SMaLL-100 ne couvre pas toutes les langues existantes et les paires non prises en charge doivent être signalées.
 
-- SMaLL-100 ONNX INT8, MIT-licensed, packaged with the app; supports its documented 100-language set, not every language in existence.
-- ONNX Runtime Android 1.20.0 and DJL Hugging Face tokenizers 0.30.0.
-- Encoder, merged decoder, tokenizer and language map are included in APK assets. Translation does not download these model files at runtime.
+## Voix et OCR hors ligne
 
-## Other existing capabilities and limitations
+- Reconnaissance vocale française avec Vosk Android et son modèle compact embarqué.
+- OCR français/anglais avec Tesseract4Android et les fichiers `fra.traineddata` et `eng.traineddata`.
+- Les résultats de reconnaissance sont calculés localement.
+- La synthèse vocale utilise le moteur Android configuré sur l'appareil.
 
-- Jetpack Compose interface and Vanilla conversation screen.
-- Android speech-recognition intent and Android Text-to-Speech are still used; the speech recognizer may rely on Android services and is not yet a bundled offline ASR model.
-- Camera capture currently uses Android camera intent and ML Kit image labeling. It is not yet OCR or advanced scene reasoning.
-- PaddleOCR, SmolVLM2 and a dedicated bundled offline speech-recognition model are not yet integrated. They must be selected, licensed, packaged and tested before claiming those capabilities.
-- Bluetooth audio uses Android system routing; a custom glasses control protocol is not implemented.
-- No real-device inference test is claimed until the APK is installed and exercised on hardware.
+## Matériel et compilation
 
-## Build
+- Cible arm64-v8a, Android 10+.
+- NDK 27.2.12479018, JDK 21, Android SDK 36 et CMake 3.31.6.
+- Les poids sont récupérés pendant la compilation GitHub Actions puis empaquetés dans l'APK ; l'application ne les télécharge pas depuis Internet après installation.
+- L'APK sera volumineux : Qwen, SmolVLM2, mmproj, SMaLL-100, Vosk et Tesseract sont tous intégrés. Le poids exact final doit être relevé sur l'artifact CI.
+- L'inférence visuelle et le moteur conversationnel utilisent des modèles distincts. La mémoire disponible et la vitesse dépendent fortement du matériel Android.
 
-Requires JDK 21, Android SDK 36, NDK 27.2.12479018 and CMake 3.31.6. GitHub Actions fetches the model weights during the build, packages them into the APK, runs the Android unit tests, and uploads the APK as a workflow artifact.
+## Licence et attribution
 
-## Licenses
-
-- Qwen2.5-0.5B-Instruct GGUF: Apache-2.0, https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF
-- SMaLL-100 ONNX: MIT, https://huggingface.co/casawolice/small100-onnx
-- llama.kt: Apache-2.0, https://github.com/tensai-app/llama.kt
-- llama.cpp and vendored dependencies retain their own license and attribution files.
-
-
-## Reconnaissance vocale et vision embarquées
-
-- **Parole vers texte (français)** : Vosk Android avec le modèle `vosk-model-small-fr-0.22`, inclus dans les assets de l'APK et exécuté localement. Le micro ne transmet pas l'audio à un service cloud.
-- **OCR français/anglais** : Tesseract 5 via Tesseract4Android, avec les fichiers `fra.traineddata` et `eng.traineddata` embarqués.
-- **Analyse d'image** : ML Kit Image Labeling utilise son modèle bundled et fournit des étiquettes d'objets probables. L'OCR Tesseract lit le texte visible.
-- Les modèles Vosk et Tesseract sont récupérés pendant la compilation CI puis intégrés à l'APK. Aucun téléchargement de modèle n'est requis par l'utilisateur.
-- La capture caméra actuelle utilise l'aperçu bitmap fourni par l'application caméra; une capture haute résolution et la compréhension visuelle descriptive avancée restent des améliorations distinctes.
+- Qwen2.5-0.5B-Instruct : Apache-2.0 — https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF
+- SmolVLM2-500M-Video-Instruct GGUF : Apache-2.0 — https://huggingface.co/second-state/SmolVLM2-500M-Video-Instruct-GGUF
+- SMaLL-100 ONNX : MIT — https://huggingface.co/casawolice/small100-onnx
+- llama.kt : Apache-2.0 — https://github.com/tensai-app/llama.kt
+- Vosk, Tesseract, ML Kit et les dépendances natives conservent leurs licences et attributions respectives.
