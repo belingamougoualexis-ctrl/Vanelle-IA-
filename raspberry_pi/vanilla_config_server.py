@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-CONFIG_PATH = Path.home() / ".config" / "vanilla-glasses" / "config.json"
+CONFIG_PATH = Path(os.environ.get("VANILLA_CONFIG_PATH", str(Path.home() / ".config" / "vanilla-glasses" / "config.json")))
 MAX_BODY = 16 * 1024
 ALLOWED_LANGUAGES = {
     "Français", "English", "Español", "Deutsch", "العربية",
