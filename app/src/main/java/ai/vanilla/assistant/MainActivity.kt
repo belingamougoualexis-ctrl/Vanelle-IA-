@@ -22,6 +22,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.sceneview.SceneView
+import io.github.sceneview.SurfaceType
+import io.github.sceneview.rememberCameraManipulator
 import io.github.sceneview.rememberModelInstance
 
 private val Ink = Color(0xFF27231F)
@@ -195,7 +197,12 @@ private fun GlassesHero() {
                     )
                 )
             )
-            SceneView(modifier = Modifier.fillMaxSize()) {
+            SceneView(
+                modifier = Modifier.fillMaxSize(),
+                surfaceType = SurfaceType.TextureSurface,
+                isOpaque = false,
+                cameraManipulator = rememberCameraManipulator()
+            ) {
                 rememberModelInstance(modelLoader, GLASSES_MODEL_URL)?.let { instance ->
                     ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
                 }
