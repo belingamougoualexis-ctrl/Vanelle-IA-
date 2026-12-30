@@ -183,7 +183,7 @@ private fun HomeContent(
 @Composable
 private fun GlassesHero() {
     Card(
-        modifier = Modifier.fillMaxWidth().height(310.dp),
+        modifier = Modifier.fillMaxWidth().height(360.dp),
         shape = RoundedCornerShape(28.dp),
         colors = CardDefaults.cardColors(containerColor = Color(0xFFE9E1D7)),
         elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
@@ -203,7 +203,7 @@ private fun GlassesHero() {
                 cameraManipulator = rememberCameraManipulator()
             ) {
                 rememberModelInstance(modelLoader, GLASSES_MODEL_ASSET)?.let { instance ->
-                    ModelNode(modelInstance = instance, scaleToUnits = 1.0f)
+                    ModelNode(modelInstance = instance, scaleToUnits = 0.82f)
                 }
             }
             Column(
