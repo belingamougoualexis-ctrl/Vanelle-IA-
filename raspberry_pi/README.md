@@ -30,7 +30,7 @@ The token file is root-readable only. Keep the token private and do not expose p
 
 ```bash
 sudo journalctl -u vanilla-config.service -f
-cat ~/.config/vanilla-glasses/config.json
+sudo cat /var/lib/vanilla-glasses/config.json
 ```
 
 Android displays success only after the service has authenticated the request, validated the complete settings object, written it atomically, and returned `applied: true`.
