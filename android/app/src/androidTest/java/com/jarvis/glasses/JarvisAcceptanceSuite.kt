@@ -110,9 +110,18 @@ class JarvisAcceptanceSuite {
                 }
                 val backward = translateAndWait(forward, language, "fr")
                 count++
-                val frenchTerm = if (phrase == "Bonjour") "bonjour" else "merci"
-                if (!backward.lowercase().contains(frenchTerm)) {
-                    failures += "$language->fr '$forward': expected '$frenchTerm', got '$backward'"
+                val frenchTerms = if (phrase == "Bonjour") {
+                    // ML Kit may choose a natural French greeting rather than the literal
+                    // "bonjour" (for example "salut" or "bonne après-midi").
+                    listOf("bonjour", "salut", "coucou", "salutations", "bonne journée",
+                        "bonne après-midi", "bon après-midi", "salut là-bas")
+                } else {
+                    listOf("merci", "je te remercie", "je vous remercie")
+                }
+                val normalizedBackward = backward.trim().lowercase()
+                if (normalizedBackward.isBlank() ||
+                    frenchTerms.none { normalizedBackward.contains(it) }) {
+                    failures += "$language->fr '$forward': expected one of $frenchTerms, got '$backward'"
                 }
             }
         }
