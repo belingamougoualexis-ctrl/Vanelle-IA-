@@ -47,6 +47,7 @@ Java_com_jarvis_glasses_nativeai_LocalLlm_nativeGenerate(JNIEnv *env, jobject, j
         env->ReleaseStringUTFChars(prompt, input);
         return env->NewStringUTF("Le modèle Qwen n'est pas chargé.");
     }
+    llama_memory_clear(llama_get_memory(g_context), true);
     std::vector<llama_token> tokens(4096);
     int32_t n = llama_tokenize(g_vocab, input, (int32_t)strlen(input), tokens.data(), (int32_t)tokens.size(), true, true);
     if (n < 0) {
@@ -61,7 +62,7 @@ Java_com_jarvis_glasses_nativeai_LocalLlm_nativeGenerate(JNIEnv *env, jobject, j
     llama_sampler *sampler = llama_sampler_chain_init(llama_sampler_chain_default_params());
     llama_sampler_chain_add(sampler, llama_sampler_init_top_k(40));
     llama_sampler_chain_add(sampler, llama_sampler_init_top_p(0.90f, 1));
-    llama_sampler_chain_add(sampler, llama_sampler_init_temp(0.70f));
+    llama_sampler_chain_add(sampler, llama_sampler_init_temp_ext(0.70f, 0.0f, 1.0f));
     llama_sampler_chain_add(sampler, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
     char piece[512];
     const int limit = std::max(1, std::min((int)max_tokens, 384));
