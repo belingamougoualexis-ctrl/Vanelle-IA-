@@ -198,8 +198,21 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 runOnUiThread {
                     chatInput.setText(transcript)
                     translationInput.setText(transcript)
-                    show("Whisper a transcrit la voix hors ligne")
-                    speak(transcript.take(300))
+                    when (VoiceCommandRouter.route(transcript)) {
+                        VoiceCommandRouter.Action.CAPTURE -> { show("Commande locale : photo"); capture() }
+                        VoiceCommandRouter.Action.STATUS -> connect()
+                        VoiceCommandRouter.Action.OCR -> runOcr()
+                        VoiceCommandRouter.Action.DETECT -> detectObjects()
+                        VoiceCommandRouter.Action.STOP -> { show("Aucune action automatique active"); speak("Arrêté.") }
+                        VoiceCommandRouter.Action.HELP -> {
+                            show("Commandes : photo, lis le texte, décris les objets, état, stop")
+                            speak("Dites photo, lis le texte, décris les objets, état ou stop.")
+                        }
+                        VoiceCommandRouter.Action.UNKNOWN -> {
+                            show("Question reconnue · JARVIS prépare une réponse locale")
+                            askLocalAssistant()
+                        }
+                    }
                 }
             } catch (error: Exception) {
                 runOnUiThread { show(error.message ?: "Erreur de transcription Whisper") }
