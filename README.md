@@ -1,195 +1,56 @@
-# PhoneGap Build Node Module [![Build Status][travis-ci-img]][travis-ci-url]
+# JARVIS GLASSES
 
-> Node module to create and build PhoneGap projects with PhoneGap Build.
+Companion Android + firmware ESP-IDF pour des lunettes intelligentes construites autour d'un ESP32-S3-CAM et d'un capteur OV3660.
 
-## Getting Started
+## Architecture choisie
 
-### Install
+- **Lunettes :** ESP32-S3-CAM + caméra OV3660.
+- **Téléphone Android :** interface de configuration, affichage caméra, commandes vocales et futur moteur IA local.
+- **Liaison image/commande :** Wi-Fi local entre le téléphone et le point d'accès des lunettes.
+- **Audio :** haut-parleur Bluetooth déjà associé au téléphone ; l'application laisse Android gérer la sortie audio.
+- **Pas de Raspberry Pi.** Le téléphone est le calculateur principal.
 
-`package.json`:
+## Déjà présent dans ce dépôt
 
-    {
-        "dependencies": {
-            "phonegap-build": "*"
-        }
-    }
+- Application Android native Kotlin : connexion, vérification d'état, capture JPEG, aperçu et commandes vocales de base en français.
+- Firmware ESP-IDF : point d'accès Wi-Fi protégé, serveur HTTP local, endpoints \`/health\` et \`/capture\`, pilote caméra ESP32.
+- Configuration des broches caméra pour éviter d'utiliser un brochage supposé.
+- Workflow GitHub Actions pour lancer une compilation Android.
 
-### Require
+## Ce qui reste à intégrer
 
-    var phonegapbuild = require('phonegap-build');
+Cette livraison est une base technique fonctionnelle, pas encore la version finale JARVIS. Elle ne contient pas encore de poids de modèles IA, de LLM local, de détection d'objets, d'OCR, de traduction hors ligne, ni de reconnaissance vocale hors ligne garantie. La reconnaissance vocale actuelle utilise le service Android installé, qui peut nécessiter Internet selon le fournisseur.
 
-## API
+Pour le budget demandé, les futurs modèles devront être quantifiés et leur taille installée cumulée restera sous **4 Go**. Les fichiers de modèles sont exclus du dépôt.
 
-### Login
+## Construire l'application Android
 
-> Authenticates with PhoneGap Build, saves the token, and return an API object.
-> When the save token exists, the authentication step is skipped.
+1. Installer Android Studio, JDK 17 et Android SDK Platform 35.
+2. Ouvrir le dossier \`android/\` dans Android Studio.
+3. Laisser Gradle synchroniser puis lancer la configuration \`app\`.
+4. Sur le téléphone, rejoindre le Wi-Fi \`JARVIS-GLASSES\` émis par l'ESP32, puis utiliser l'adresse \`192.168.4.1\`.
 
-Options:
+CI : GitHub Actions exécute \`gradle :app:assembleDebug\` avec Gradle 8.9 et JDK 17.
 
-  - `options` {Object} contains the login credentials.
-  - [`options.username`] {String} is the username.
-  - [`options.password`] {String} is the password.
-  - [`options.protocol`] `{String}` optional server protocol. e.g. 'https:'.
-  - [`options.host`] `{String}` optional server host. e.g. 'build.phonegap.com:'.
-  - [`options.port`] `{String}` optional server port. e.g. '443'.
-  - [`options.path`] `{String}` optional server path prefix. e.g. '/api/v1'.
-  - [`options.proxy`] `{String}` specifies an optional proxy server. e.g. 'http://myproxy.com:8181'.
-  - [`callback`] {Function} is called after the login.
-    - `e` {Error} is null on a successful login attempt.
-    - `api` {Object} the API object defined by phonegap-build-rest
+## Construire le firmware
 
-Events:
+Utiliser ESP-IDF 5.3 ou plus récent, cible ESP32-S3 :
 
-  - `login` is triggered when login credentials are required.
-  - `error` is triggered on an error.
-    - `e` {Error} details the error.
-  - `log` is triggered with log messages.
-  - `warn` is triggered with warning messages.
+\`\`\`bash
+cd firmware
+idf.py set-target esp32s3
+idf.py menuconfig
+idf.py build
+idf.py -p PORT flash monitor
+\`\`\`
 
-Examples:
+Dans \`menuconfig\`, saisir le brochage réel de la carte pour XCLK, SIOD/SIOC, D0-D7, VSYNC, HREF et PCLK. Les broches optionnelles PWDN et RESET peuvent rester à -1 si elles ne sont pas reliées. Remplacer impérativement le mot de passe Wi-Fi par défaut avant flash.
 
-    //
-    // given the login credentials
-    //
+La prise en charge logicielle du capteur OV3660 ne détermine pas le câblage physique du module. Ne pas flasher avant d'avoir confirmé le brochage de la carte et l'alimentation/PSRAM.
 
-    var options = { username: 'mwbrooks@adobe.com', password: 'abc123' };
+## Sécurité et limites
 
-    phonegapbuild.login(data, function(e, api) {
-        // now logged in
-    });
-
-    //
-    // get login credentials on demand
-    //
-
-    phonegapbuild.on('login', function(options, callback) {
-        options.username = options.username || 'mwbrooks@adobe.com';
-        options.password = options.password || 'abc123';
-        callback(null, options);
-    });
-
-    phonegapbuild.login(function(e, api) {
-        // now logged in
-    });
-
-### Login Event
-
-> This event is called whenever a task must authenticate with PhoneGap/Build
-> and the credentials are unknown. If only the username or only the password
-> is known, the it is passed into the event as the `options` object.
-
-> The developer should listen on this event and correctly retrieve the login
-> credentials: looking them up from storage or prompting the user. Once
-> the credentials are found, the `callback` can be fired with the correct
-> credentials.
-
-Options:
-
-  - `options` {Object} contains the known login credentials.
-  - [`options.username`] {String} is null or the username.
-  - [`options.password`] {String} is null or the password.
-  - `callback` {Function} is called with the correct credentials.
-    - `e` {Error} is null or the error that occured.
-    - `options` {Object} is the correct username and password.
-
-Examples:
-
-    phonegapbuild.on('login', function(options, callback) {
-        options.username = options.username || 'mwbrooks@adobe.com';
-        options.password = options.password || 'abc123';
-        callback(null, options);
-    });
-
-### Logout
-
-> Logout the user by deleting the token key from the config file.
-
-Options:
-
-  - `args` {Object} is unused and should be `{}`.
-  - [`callback`] {Function} is a callback function.
-    - `e` {Error} is null unless there is an error.
-
-Events:
-
-  - `error` is trigger on an error.
-    - `e` {Error} details the error.
-
-Examples:
-
-    phonegapbuild.logout({}, function(e) {
-        // now logged out unless e is defined
-    });
-
-### Create an App
-
-> Creates an application on the local filesystem.
-> The remote application is created on-demand during the first build.
-
-Options:
-
-  - `options` {Object} is data required to create an app
-    - `path` {String} is a directory path for the app.
-  - [`callback`] {Function} is triggered after creating the app.
-    - `e` {Error} is null unless there is an error.
-
-Events:
-
-  - `error` is triggered on an error.
-    - `e` {Error} details the error.
-
-Examples:
-
-    var options = { path: '~/development/my-app' };
-
-    phonegapbuild.create(options, function(e) {
-        if (e) {
-            console.error('failed to create the project:', e.message);
-        }
-        else {
-            console.log('created the project:', path);
-        }
-    });
-
-### Build an App
-
-> Builds the application using PhoneGap/Build. If the application does not
-> exist, then it is first created. Currently, the build task only supports
-> file transfers (zip) but will be extended to git repositories in the future.
-
-Options:
-
-  - `options` {Object} is data required for building a platform.
-  - `options.platforms` {Array} is a collection of platform names {String} that
-  - [`options.protocol`] `{String}` optional server protocol. e.g. 'https:'.
-  - [`options.host`] `{String}` optional server host. e.g. 'build.phonegap.com:'.
-  - [`options.port`] `{String}` optional server port. e.g. '443'.
-  - [`options.path`] `{String}` optional server path prefix. e.g. '/api/v1'.
-  - [`options.proxy`] `{String}` specifies an optional proxy server. e.g. 'http://myproxy.com:8181'.
-                        specify the platforms to build.
-  - [`callback`] {Function} is triggered after the build is complete.
-    - `e` {Error} is null unless there is an error.
-    - `data` {Object} describes the built app.
-
-Events:
-
-  - `error` is trigger on an error.
-    - `e` {Error} details the error.
-
-Examples:
-
-    var options = { platforms: ['android'] };
-
-    phonegapbuild.build(options, function(e, data) {
-        if (e) {
-            console.error('failed to build the app:', e);
-        }
-        else {
-            console.log('successfully built the app:', data);
-        }
-    });
-
-[travis-ci-img]: https://travis-ci.org/phonegap/node-phonegap-build.svg?branch=master
-[travis-ci-url]: https://travis-ci.org/phonegap/node-phonegap-build
-
+- Le serveur HTTP est conçu pour le réseau local protégé des lunettes ; ne pas l'exposer à Internet.
+- Le prototype n'implémente pas encore l'appairage cryptographique ni l'authentification applicative.
+- La caméra reste inactive tant que les GPIO obligatoires n'ont pas été configurés.
+- Aucun résultat de compilation matérielle ou de test sur les lunettes réelles n'est revendiqué dans cette livraison.

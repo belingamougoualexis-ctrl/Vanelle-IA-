@@ -1,0 +1,91 @@
+menu "JARVIS GLASSES hardware"
+
+config JARVIS_AP_SSID
+    string "Wi-Fi access point name"
+    default "JARVIS-GLASSES"
+
+config JARVIS_AP_PASSWORD
+    string "Wi-Fi WPA2 password (change before flashing)"
+    default "change-this-now"
+
+config JARVIS_CAM_PIN_PWDN
+    int "Camera PWDN GPIO (-1 if unused)"
+    range -1 48
+    default -1
+
+config JARVIS_CAM_PIN_RESET
+    int "Camera RESET GPIO (-1 if unused)"
+    range -1 48
+    default -1
+
+config JARVIS_CAM_PIN_XCLK
+    int "Camera XCLK GPIO (-1 until confirmed)"
+    range -1 48
+    default -1
+
+config JARVIS_CAM_PIN_SIOD
+    int "Camera SIOD / SCCB SDA GPIO"
+    range -1 48
+    default -1
+
+config JARVIS_CAM_PIN_SIOC
+    int "Camera SIOC / SCCB SCL GPIO"
+    range -1 48
+    default -1
+
+config JARVIS_CAM_PIN_D0
+    int "Camera D0 GPIO"
+    range -1 48
+    default -1
+
+config JARVIS_CAM_PIN_D1
+    int "Camera D1 GPIO"
+    range -1 48
+    default -1
+
+config JARVIS_CAM_PIN_D2
+    int "Camera D2 GPIO"
+    range -1 48
+    default -1
+
+config JARVIS_CAM_PIN_D3
+    int "Camera D3 GPIO"
+    range -1 48
+    default -1
+
+config JARVIS_CAM_PIN_D4
+    int "Camera D4 GPIO"
+    range -1 48
+    default -1
+
+config JARVIS_CAM_PIN_D5
+    int "Camera D5 GPIO"
+    range -1 48
+    default -1
+
+config JARVIS_CAM_PIN_D6
+    int "Camera D6 GPIO"
+    range -1 48
+    default -1
+
+config JARVIS_CAM_PIN_D7
+    int "Camera D7 GPIO"
+    range -1 48
+    default -1
+
+config JARVIS_CAM_PIN_VSYNC
+    int "Camera VSYNC GPIO"
+    range -1 48
+    default -1
+
+config JARVIS_CAM_PIN_HREF
+    int "Camera HREF GPIO"
+    range -1 48
+    default -1
+
+config JARVIS_CAM_PIN_PCLK
+    int "Camera PCLK GPIO"
+    range -1 48
+    default -1
+
+endmenu

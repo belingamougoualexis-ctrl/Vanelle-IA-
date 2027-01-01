@@ -1,5 +1,15 @@
-# Mac
+**/build/
+.gradle/
+local.properties
+.idea/
+*.iml
 .DS_Store
-
-# Node
-/node_modules/
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/managed_components/
+models/
+*.tflite
+*.onnx
+*.gguf
+*.apk
+*.aab
