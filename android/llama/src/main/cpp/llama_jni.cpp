@@ -30,8 +30,10 @@ Java_com_jarvis_glasses_nativeai_LocalLlm_nativeLoad(JNIEnv *env, jobject, jstri
     env->ReleaseStringUTFChars(path, p);
     if (!g_model) { LOGE("GGUF model load failed"); return JNI_FALSE; }
     llama_context_params cp = llama_context_default_params();
-    cp.n_ctx = 2048; cp.n_batch = 512;
-    cp.n_threads = std::max(2, (int)std::thread::hardware_concurrency() - 1);
+    cp.n_ctx = 2048;
+    cp.n_batch = 256;
+    const int cores = std::max(1, (int)std::thread::hardware_concurrency());
+    cp.n_threads = std::max(2, std::min(4, cores - 1));
     cp.n_threads_batch = cp.n_threads;
     g_context = llama_init_from_model(g_model, cp);
     if (!g_context) { unload_locked(); LOGE("Context init failed"); return JNI_FALSE; }
@@ -61,12 +63,12 @@ Java_com_jarvis_glasses_nativeai_LocalLlm_nativeGenerate(JNIEnv *env, jobject, j
     llama_batch batch = llama_batch_get_one(tokens.data(), (int32_t)tokens.size());
     if (llama_decode(g_context, batch) != 0) return env->NewStringUTF("Erreur pendant l'analyse du prompt.");
     llama_sampler *sampler = llama_sampler_chain_init(llama_sampler_chain_default_params());
-    llama_sampler_chain_add(sampler, llama_sampler_init_top_k(40));
-    llama_sampler_chain_add(sampler, llama_sampler_init_top_p(0.90f, 1));
-    llama_sampler_chain_add(sampler, llama_sampler_init_temp_ext(0.70f, 0.0f, 1.0f));
-    llama_sampler_chain_add(sampler, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
+    llama_sampler_chain_add(sampler, llama_sampler_init_top_k(30));
+    llama_sampler_chain_add(sampler, llama_sampler_init_top_p(0.82f, 1));
+    llama_sampler_chain_add(sampler, llama_sampler_init_temp_ext(0.25f, 0.0f, 1.0f));
+    llama_sampler_chain_add(sampler, llama_sampler_init_dist(42));
     char piece[512];
-    const int limit = std::max(1, std::min((int)max_tokens, 384));
+    const int limit = std::max(1, std::min((int)max_tokens, 192));
     for (int i = 0; i < limit; ++i) {
         llama_token token = llama_sampler_sample(sampler, g_context, -1);
         llama_sampler_accept(sampler, token);
