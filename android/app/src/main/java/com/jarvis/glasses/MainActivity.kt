@@ -34,6 +34,9 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var ttsReady = false
     private var lastBitmap: Bitmap? = null
     private lateinit var vision: VisionService
+    private lateinit var localAi: LocalAiModels
+    private lateinit var chatInput: EditText
+    private lateinit var chatOutput: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -41,6 +44,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         window.navigationBarColor = Color.rgb(8, 13, 23)
         tts = TextToSpeech(this, this)
         vision = VisionService()
+        localAi = LocalAiModels(this)
         setContentView(buildScreen())
     }
 
@@ -77,6 +81,45 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         panel.addView(actionButton("Lire le texte (OCR)", false) { runOcr() }, params(bottom = 8))
         panel.addView(actionButton("Décrire les objets", false) { detectObjects() }, params(bottom = 8))
         panel.addView(actionButton("Commande vocale", false) { listen() }, params(bottom = 16))
+
+        panel.addView(label("ASSISTANT IA LOCAL", 11f, 0xFFA0AEC4.toInt(), true), params(bottom = 8))
+        chatInput = EditText(this).apply {
+            setTextColor(Color.WHITE); setHintTextColor(0xFF78879D.toInt())
+            hint = "Pose une question à JARVIS"; minLines = 2
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = shape(0xFF141F30.toInt(), 14)
+        }
+        panel.addView(chatInput, params(bottom = 8))
+        panel.addView(actionButton("Télécharger Qwen (assistant local)", false) {
+            val id = LocalModelManager.download(this, LocalModelManager.qwen)
+            show(if (id == -1L) "Qwen est déjà téléchargé." else "Téléchargement Qwen lancé · ID " + id)
+        }, params(bottom = 8))
+        panel.addView(actionButton("Charger le modèle Qwen", false) {
+            if (!LocalModelManager.ready(this, LocalModelManager.qwen)) show("Télécharge d'abord Qwen.")
+            else {
+                show("Chargement de Qwen en mémoire…")
+                worker.execute {
+                    try {
+                        val ok = localAi.loadAssistant()
+                        runOnUiThread { show(if (ok) "Qwen est prêt · IA locale active" else "Échec du chargement de Qwen") }
+                    } catch (error: Exception) {
+                        runOnUiThread { show(error.message ?: "Erreur Qwen") }
+                    }
+                }
+            }
+        }, params(bottom = 8))
+        panel.addView(actionButton("Demander à JARVIS", true) { askLocalAssistant() }, params(bottom = 8))
+        chatOutput = label("La réponse de l'assistant apparaîtra ici.", 14f, 0xFFD7E0EE.toInt(), false)
+        panel.addView(card(chatOutput), params(bottom = 12))
+        panel.addView(actionButton("Télécharger Whisper (voix hors ligne)", false) {
+            val id = LocalModelManager.download(this, LocalModelManager.whisper)
+            show(if (id == -1L) "Whisper est déjà téléchargé." else "Téléchargement Whisper lancé · ID " + id)
+        }, params(bottom = 8))
+        panel.addView(actionButton("Parler à JARVIS avec Whisper (6 secondes)", false) {
+            if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 4103)
+            } else transcribeWithWhisper()
+        }, params(bottom = 16))
 
         panel.addView(label("TRADUCTION HORS LIGNE", 11f, 0xFFA0AEC4.toInt(), true), params(bottom = 8))
         translationInput = EditText(this).apply {
@@ -123,10 +166,45 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             12f, 0xFF8E9DB3.toInt(), false
         ))
         panel.addView(label(
-            "La reconnaissance vocale Android demande le mode hors ligne en priorité, mais dépend du moteur installé. Les poids Qwen/Whisper sont catalogués ; leurs moteurs natifs doivent encore être reliés avant de pouvoir discuter avec ces modèles.",
+            "Qwen et Whisper sont exécutés localement après téléchargement. Le premier téléchargement nécessite Internet ; l’assistant et la transcription dédiés fonctionnent ensuite sans API cloud.",
             12f, 0xFF8E9DB3.toInt(), false
         ), params(top = 12))
         return ScrollView(this).apply { isFillViewport = true; addView(panel) }
+    }
+
+    private fun askLocalAssistant() {
+        val question = chatInput.text.toString().trim()
+        if (question.isBlank()) { show("Écris une question."); return }
+        if (!LocalModelManager.ready(this, LocalModelManager.qwen)) { show("Télécharge d'abord Qwen."); return }
+        show("JARVIS réfléchit localement…")
+        worker.execute {
+            try {
+                val answer = localAi.ask(question)
+                runOnUiThread { chatOutput.text = answer; show("Réponse générée sur le téléphone"); speak(answer.take(500)) }
+            } catch (error: Exception) {
+                runOnUiThread { show(error.message ?: "Erreur de l'assistant local") }
+            }
+        }
+    }
+
+    private fun transcribeWithWhisper() {
+        if (!LocalModelManager.ready(this, LocalModelManager.whisper)) { show("Télécharge d'abord Whisper."); return }
+        show("Enregistrement · parle pendant 6 secondes…")
+        worker.execute {
+            try {
+                val audio = AudioRecorder.recordPcm16k(6)
+                runOnUiThread { show("Transcription Whisper locale…") }
+                val transcript = localAi.transcribe(audio, "fr")
+                runOnUiThread {
+                    chatInput.setText(transcript)
+                    translationInput.setText(transcript)
+                    show("Whisper a transcrit la voix hors ligne")
+                    speak(transcript.take(300))
+                }
+            } catch (error: Exception) {
+                runOnUiThread { show(error.message ?: "Erreur de transcription Whisper") }
+            }
+        }
     }
 
     private fun connect() {
@@ -230,8 +308,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 4102 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) listen()
-        else if (requestCode == 4102) show("Autorisation micro refusée")
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            if (requestCode == 4102) listen()
+            if (requestCode == 4103) transcribeWithWhisper()
+        } else if (requestCode == 4102 || requestCode == 4103) show("Autorisation micro refusée")
     }
 
     private fun show(message: String) { status.text = message }
@@ -243,7 +323,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (ttsReady) tts?.language = Locale.FRENCH
     }
     override fun onDestroy() {
-        recognizer?.destroy(); vision.close(); tts?.stop(); tts?.shutdown()
+        recognizer?.destroy(); vision.close(); localAi.close(); tts?.stop(); tts?.shutdown()
         worker.shutdownNow(); super.onDestroy()
     }
     private fun label(value: String, size: Float, color: Int, bold: Boolean) =

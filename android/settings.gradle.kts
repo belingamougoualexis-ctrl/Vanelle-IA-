@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "JarvisGlasses"
-include(":app")
+include(":app", ":llama", ":whisper")
