@@ -56,6 +56,7 @@ Java_com_jarvis_glasses_nativeai_LocalLlm_nativeGenerate(JNIEnv *env, jobject, j
     }
     env->ReleaseStringUTFChars(prompt, input);
     if (n <= 0) return env->NewStringUTF("Impossible de préparer le prompt.");
+    if (n > 512) return env->NewStringUTF("Question trop longue : limite actuelle de 512 tokens.");
     tokens.resize((size_t)n);
     llama_batch batch = llama_batch_get_one(tokens.data(), (int32_t)tokens.size());
     if (llama_decode(g_context, batch) != 0) return env->NewStringUTF("Erreur pendant l'analyse du prompt.");
@@ -68,6 +69,7 @@ Java_com_jarvis_glasses_nativeai_LocalLlm_nativeGenerate(JNIEnv *env, jobject, j
     const int limit = std::max(1, std::min((int)max_tokens, 384));
     for (int i = 0; i < limit; ++i) {
         llama_token token = llama_sampler_sample(sampler, g_context, -1);
+        llama_sampler_accept(sampler, token);
         if (llama_vocab_is_eog(g_vocab, token)) break;
         int count = llama_token_to_piece(g_vocab, token, piece, sizeof(piece), 0, true);
         if (count > 0) output.append(piece, (size_t)count);
