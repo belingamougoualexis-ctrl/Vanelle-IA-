@@ -8,6 +8,8 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -17,6 +19,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import java.util.Locale
@@ -25,6 +28,11 @@ import java.util.concurrent.Executors
 class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private val worker = Executors.newSingleThreadExecutor()
     private lateinit var status: TextView
+    private lateinit var downloadDetails: TextView
+    private lateinit var downloadBar: ProgressBar
+    private val uiHandler = Handler(Looper.getMainLooper())
+    private val activeDownloads = linkedMapOf<Long, LocalModelManager.Model>()
+    private val downloadSamples = mutableMapOf<Long, Pair<Long, Long>>()
     private lateinit var address: EditText
     private lateinit var preview: ImageView
     private lateinit var translationInput: EditText
@@ -58,7 +66,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         panel.addView(label("JARVIS", 36f, Color.WHITE, true))
         panel.addView(label("GLASSES  /  COMPANION", 12f, 0xFFA0AEC4.toInt(), false))
         status = label("Prêt à connecter les lunettes", 14f, 0xFFD7E0EE.toInt(), false)
-        panel.addView(card(status), params(bottom = 18))
+        panel.addView(card(status), params(bottom = 8))
+        downloadDetails = label("Aucun téléchargement en cours.", 12f, 0xFF8E9DB3.toInt(), false)
+        downloadBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100; progress = 0; visibility = android.view.View.GONE
+        }
+        panel.addView(downloadBar, params(bottom = 4))
+        panel.addView(card(downloadDetails), params(bottom = 18))
         panel.addView(label("CONNEXION", 11f, 0xFFA0AEC4.toInt(), true))
         address = EditText(this).apply {
             setSingleLine(true)
@@ -91,8 +105,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         panel.addView(chatInput, params(bottom = 8))
         panel.addView(actionButton("Télécharger Qwen (assistant local)", false) {
-            val id = LocalModelManager.download(this, LocalModelManager.qwen)
-            show(if (id == -1L) "Qwen est déjà téléchargé." else "Téléchargement Qwen lancé · ID " + id)
+            startModelDownload(LocalModelManager.qwen)
         }, params(bottom = 8))
         panel.addView(actionButton("Charger le modèle Qwen", false) {
             if (!LocalModelManager.ready(this, LocalModelManager.qwen)) show("Télécharge d'abord Qwen.")
@@ -112,8 +125,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         chatOutput = label("La réponse de l'assistant apparaîtra ici.", 14f, 0xFFD7E0EE.toInt(), false)
         panel.addView(card(chatOutput), params(bottom = 12))
         panel.addView(actionButton("Télécharger Whisper (voix hors ligne)", false) {
-            val id = LocalModelManager.download(this, LocalModelManager.whisper)
-            show(if (id == -1L) "Whisper est déjà téléchargé." else "Téléchargement Whisper lancé · ID " + id)
+            startModelDownload(LocalModelManager.whisper)
         }, params(bottom = 8))
         panel.addView(actionButton("Parler à JARVIS avec Whisper (6 secondes)", false) {
             if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -170,6 +182,88 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             12f, 0xFF8E9DB3.toInt(), false
         ), params(top = 12))
         return ScrollView(this).apply { isFillViewport = true; addView(panel) }
+    }
+
+
+    private fun startModelDownload(model: LocalModelManager.Model) {
+        if (LocalModelManager.ready(this, model)) {
+            show(model.title + " est déjà téléchargé et prêt.")
+            downloadDetails.text = model.title + " · fichier local vérifié"
+            downloadBar.visibility = android.view.View.VISIBLE
+            downloadBar.isIndeterminate = false
+            downloadBar.progress = 100
+            return
+        }
+        val id = LocalModelManager.download(this, model)
+        if (id <= 0L) { show("Impossible de lancer le téléchargement de " + model.title); return }
+        activeDownloads[id] = model
+        downloadSamples[id] = android.os.SystemClock.elapsedRealtime() to 0L
+        downloadBar.visibility = android.view.View.VISIBLE
+        downloadBar.isIndeterminate = false
+        downloadBar.progress = 0
+        downloadDetails.text = model.title + " · démarrage du téléchargement…"
+        show("Téléchargement démarré : " + model.title)
+        uiHandler.removeCallbacks(downloadMonitor)
+        uiHandler.post(downloadMonitor)
+    }
+
+    private val downloadMonitor = object : Runnable {
+        override fun run() {
+            val manager = getSystemService(DOWNLOAD_SERVICE) as android.app.DownloadManager
+            val lines = mutableListOf<String>()
+            var firstPercent = 0
+            for ((id, model) in activeDownloads.toMap()) {
+                val cursor = manager.query(android.app.DownloadManager.Query().setFilterById(id))
+                try {
+                    if (cursor == null || !cursor.moveToFirst()) {
+                        lines += model.title + " · attente des informations du système"
+                        continue
+                    }
+                    val downloaded = cursor.getLong(cursor.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)).coerceAtLeast(0L)
+                    val total = cursor.getLong(cursor.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                    val state = cursor.getInt(cursor.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_STATUS))
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    val previous = downloadSamples[id] ?: (now to downloaded)
+                    val elapsed = ((now - previous.first).coerceAtLeast(1L)) / 1000.0
+                    val speed = ((downloaded - previous.second).coerceAtLeast(0L) / elapsed).toLong()
+                    downloadSamples[id] = now to downloaded
+                    val percent = if (total > 0L) ((downloaded * 100L) / total).toInt().coerceIn(0, 100) else -1
+                    if (firstPercent == 0 && percent >= 0) firstPercent = percent
+                    val amount = String.format(Locale.US, "%.1f", downloaded / 1048576.0) + " Mo"
+                    val size = if (total > 0L) " / " + String.format(Locale.US, "%.1f", total / 1048576.0) + " Mo" else " / taille inconnue"
+                    val speedText = if (speed > 0L) String.format(Locale.US, "%.2f Mo/s", speed / 1048576.0) else "calcul de la vitesse…"
+                    val eta = if (total > downloaded && speed > 0L) {
+                        val seconds = (total - downloaded) / speed
+                        val remaining = if (seconds >= 3600) "$" + "{seconds / 3600} h $" + "{(seconds % 3600) / 60} min" else if (seconds >= 60) "$" + "{seconds / 60} min $" + "{seconds % 60} s" else "$" + "seconds s"
+                        " · reste " + remaining
+                    } else ""
+                    when (state) {
+                        android.app.DownloadManager.STATUS_SUCCESSFUL -> {
+                            lines += model.title + " · TERMINÉ · " + amount
+                            activeDownloads.remove(id); downloadSamples.remove(id)
+                        }
+                        android.app.DownloadManager.STATUS_FAILED -> {
+                            val reason = cursor.getInt(cursor.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_REASON))
+                            lines += model.title + " · ÉCHEC · code " + reason
+                            activeDownloads.remove(id); downloadSamples.remove(id)
+                        }
+                        android.app.DownloadManager.STATUS_PAUSED -> lines += model.title + " · EN PAUSE · " + amount + size + " · " + speedText
+                        android.app.DownloadManager.STATUS_PENDING -> lines += model.title + " · EN ATTENTE · " + amount + size
+                        else -> lines += model.title + " · " + (if (percent >= 0) "$" + "percent %" else "téléchargement") + " · " + amount + size + " · " + speedText + eta
+                    }
+                } finally { cursor?.close() }
+            }
+            if (lines.isNotEmpty()) downloadDetails.text = lines.joinToString("\n")
+            if (activeDownloads.isNotEmpty()) {
+                downloadBar.isIndeterminate = false
+                downloadBar.progress = firstPercent
+                uiHandler.postDelayed(this, 1000L)
+            } else {
+                downloadBar.progress = 100
+                if (lines.any { it.contains("ÉCHEC") }) show("Un téléchargement a échoué. Consulte le détail affiché.")
+                else if (lines.any { it.contains("TERMINÉ") }) show("Téléchargement terminé · modèle enregistré sur l'appareil.")
+            }
+        }
     }
 
     private fun askLocalAssistant() {
@@ -336,6 +430,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (ttsReady) tts?.language = Locale.FRENCH
     }
     override fun onDestroy() {
+        uiHandler.removeCallbacks(downloadMonitor)
         recognizer?.destroy(); vision.close(); localAi.close(); tts?.stop(); tts?.shutdown()
         worker.shutdownNow(); super.onDestroy()
     }
