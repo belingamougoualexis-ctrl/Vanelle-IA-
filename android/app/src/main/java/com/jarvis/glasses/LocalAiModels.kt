@@ -7,7 +7,7 @@ class LocalAiModels(private val context: Context) {
         check(LocalModelManager.ready(context, LocalModelManager.qwen)) { "Télécharge d'abord Qwen." }
         return LocalLlm.load(LocalModelManager.file(context, LocalModelManager.qwen).absolutePath)
     }
-    fun ask(question: String): String = LocalLlm.answer(question)
+    fun ask(question: String): String = OfflineFactAnswers.answer(question) ?: LocalLlm.answer(question)
     fun transcribe(pcm: FloatArray, language: String = "fr"): String {
         check(LocalModelManager.ready(context, LocalModelManager.whisper)) { "Télécharge d'abord Whisper." }
         return WhisperEngine.transcribe(LocalModelManager.file(context, LocalModelManager.whisper).absolutePath, pcm, language)
