@@ -87,18 +87,33 @@ class JarvisAcceptanceSuite {
     }
 
     @Test fun fortyTranslationsAcrossTenLanguages() {
-        val languages = listOf("en", "es", "de", "it", "pt", "nl", "ru", "ja", "zh", "ar")
-        val phrases = listOf("Bonjour", "Merci")
+        val expected = mapOf(
+            "en" to mapOf("Bonjour" to listOf("hello", "good morning"), "Merci" to listOf("thank")),
+            "es" to mapOf("Bonjour" to listOf("hola", "buenos días"), "Merci" to listOf("gracias")),
+            "de" to mapOf("Bonjour" to listOf("hallo", "guten tag"), "Merci" to listOf("danke")),
+            "it" to mapOf("Bonjour" to listOf("ciao", "buongiorno"), "Merci" to listOf("grazie")),
+            "pt" to mapOf("Bonjour" to listOf("olá", "ola"), "Merci" to listOf("obrigad", "agradeç")),
+            "nl" to mapOf("Bonjour" to listOf("hallo", "goedendag"), "Merci" to listOf("bedankt", "dank")),
+            "ru" to mapOf("Bonjour" to listOf("привет", "здравствуйте"), "Merci" to listOf("спасибо")),
+            "ja" to mapOf("Bonjour" to listOf("こんにちは"), "Merci" to listOf("ありがとう")),
+            "zh" to mapOf("Bonjour" to listOf("你好"), "Merci" to listOf("谢谢")),
+            "ar" to mapOf("Bonjour" to listOf("مرحبا", "أهلا"), "Merci" to listOf("شكرا", "شكرًا"))
+        )
         val failures = mutableListOf<String>()
         var count = 0
-        for (language in languages) {
-            for (phrase in phrases) {
+        for ((language, phraseMap) in expected) {
+            for ((phrase, expectedTerms) in phraseMap) {
                 val forward = translateAndWait(phrase, "fr", language)
                 count++
-                if (forward.isBlank() || forward.equals(phrase, true)) failures += "fr->$language '$phrase': '$forward'"
+                if (forward.isBlank() || expectedTerms.none { forward.lowercase().contains(it) }) {
+                    failures += "fr->$language '$phrase': expected $expectedTerms, got '$forward'"
+                }
                 val backward = translateAndWait(forward, language, "fr")
                 count++
-                if (backward.isBlank() || backward.equals(forward, true)) failures += "$language->fr '$forward': '$backward'"
+                val frenchTerm = if (phrase == "Bonjour") "bonjour" else "merci"
+                if (!backward.lowercase().contains(frenchTerm)) {
+                    failures += "$language->fr '$forward': expected '$frenchTerm', got '$backward'"
+                }
             }
         }
         assertEquals("Exactly 40 translation operations required", 40, count)
