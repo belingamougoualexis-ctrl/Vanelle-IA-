@@ -3,8 +3,8 @@ package com.jarvis.glasses
 import java.text.Normalizer
 
 /**
- * Small, explicit offline fact guard for high-confidence facts that a tiny local
- * language model may otherwise hallucinate. Unknown questions fall through to Qwen.
+ * High-confidence offline facts for questions a compact local model may hallucinate.
+ * Unknown questions are deliberately delegated to Qwen.
  */
 object OfflineFactAnswers {
     private fun normalize(value: String): String = Normalizer.normalize(
@@ -15,12 +15,17 @@ object OfflineFactAnswers {
         .replace(Regex("\\s+"), " ")
         .trim()
 
+    private fun hasPhrase(text: String, phrase: String): Boolean {
+        val needle = normalize(phrase)
+        return Regex("(^| )" + Regex.escape(needle) + "( |$)").containsMatchIn(text)
+    }
+
     private val capitalFacts = listOf(
         listOf("cameroun", "cameroon") to "Yaoundé",
-        listOf("niger") to "Niamey",
         listOf("nigeria") to "Abuja",
+        listOf("niger") to "Niamey",
         listOf("gabon") to "Libreville",
-        listOf("senegal", "sénégal") to "Dakar",
+        listOf("senegal") to "Dakar",
         listOf("ghana") to "Accra",
         listOf("tchad", "chad") to "N'Djamena",
         listOf("centrafrique", "republique centrafricaine", "central african republic") to "Bangui",
@@ -33,25 +38,22 @@ object OfflineFactAnswers {
 
     fun answer(question: String): String? {
         val q = normalize(question)
-        val asksCapital = listOf("capitale", "capital", "capital city").any { q.contains(it) }
-        if (!asksCapital) return null
-        val fact = capitalFacts.firstOrNull { (names, _) ->
-            names.any { normalize(it).let(q::contains) }
-        } ?: return null
+        if (listOf("capitale", "capital", "capital city").none { hasPhrase(q, it) }) return null
+        val fact = capitalFacts.firstOrNull { (names, _) -> names.any { hasPhrase(q, it) } } ?: return null
         val country = when {
-            q.contains("cameroon") || q.contains("cameroun") -> "du Cameroun"
-            q.contains("niger") && !q.contains("nigeria") -> "du Niger"
-            q.contains("nigeria") -> "du Nigeria"
-            q.contains("gabon") -> "du Gabon"
-            q.contains("senegal") -> "du Sénégal"
-            q.contains("ghana") -> "du Ghana"
-            q.contains("tchad") || q.contains("chad") -> "du Tchad"
-            q.contains("centrafrique") || q.contains("central african republic") || q.contains("republique centrafricaine") -> "de la République centrafricaine"
-            q.contains("congo brazzaville") || q.contains("republique du congo") || q.contains("republic of the congo") -> "de la République du Congo"
-            q.contains("rdc") || q.contains("republique democratique du congo") || q.contains("democratic republic of the congo") -> "de la République démocratique du Congo"
-            q.contains("kenya") -> "du Kenya"
-            q.contains("ouganda") || q.contains("uganda") -> "de l'Ouganda"
-            q.contains("france") -> "de la France"
+            hasPhrase(q, "cameroon") || hasPhrase(q, "cameroun") -> "du Cameroun"
+            hasPhrase(q, "nigeria") -> "du Nigeria"
+            hasPhrase(q, "niger") -> "du Niger"
+            hasPhrase(q, "gabon") -> "du Gabon"
+            hasPhrase(q, "senegal") -> "du Sénégal"
+            hasPhrase(q, "ghana") -> "du Ghana"
+            hasPhrase(q, "tchad") || hasPhrase(q, "chad") -> "du Tchad"
+            hasPhrase(q, "centrafrique") || hasPhrase(q, "central african republic") || hasPhrase(q, "republique centrafricaine") -> "de la République centrafricaine"
+            hasPhrase(q, "congo brazzaville") || hasPhrase(q, "republique du congo") || hasPhrase(q, "republic of the congo") -> "de la République du Congo"
+            hasPhrase(q, "rdc") || hasPhrase(q, "republique democratique du congo") || hasPhrase(q, "democratic republic of the congo") -> "de la République démocratique du Congo"
+            hasPhrase(q, "kenya") -> "du Kenya"
+            hasPhrase(q, "ouganda") || hasPhrase(q, "uganda") -> "de l'Ouganda"
+            hasPhrase(q, "france") -> "de la France"
             else -> "demandé"
         }
         return "La capitale $country est ${fact.second}."
