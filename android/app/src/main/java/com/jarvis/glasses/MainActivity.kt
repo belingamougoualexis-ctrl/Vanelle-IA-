@@ -27,15 +27,20 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var status: TextView
     private lateinit var address: EditText
     private lateinit var preview: ImageView
+    private lateinit var translationInput: EditText
+    private lateinit var translationResult: TextView
     private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var lastBitmap: Bitmap? = null
+    private lateinit var vision: VisionService
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(8, 13, 23)
         window.navigationBarColor = Color.rgb(8, 13, 23)
         tts = TextToSpeech(this, this)
+        vision = VisionService()
         setContentView(buildScreen())
     }
 
@@ -54,10 +59,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         address = EditText(this).apply {
             setSingleLine(true)
             setText(getSharedPreferences("jarvis", MODE_PRIVATE).getString("address", "192.168.4.1"))
-            setTextColor(Color.WHITE)
-            setHintTextColor(0xFF78879D.toInt())
-            hint = "Adresse IP ESP32"
-            textSize = 15f
+            setTextColor(Color.WHITE); setHintTextColor(0xFF78879D.toInt())
+            hint = "Adresse IP ESP32"; textSize = 15f
             setPadding(dp(14), dp(10), dp(14), dp(10))
             background = shape(0xFF141F30.toInt(), 14)
         }
@@ -71,19 +74,59 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         panel.addView(preview, LinearLayout.LayoutParams(-1, dp(220)).apply { bottomMargin = dp(10) })
         panel.addView(actionButton("Prendre une photo", true) { capture() }, params(bottom = 8))
-        panel.addView(actionButton("Commande vocale", false) { listen() }, params(bottom = 14))
+        panel.addView(actionButton("Lire le texte (OCR)", false) { runOcr() }, params(bottom = 8))
+        panel.addView(actionButton("Décrire les objets", false) { detectObjects() }, params(bottom = 8))
+        panel.addView(actionButton("Commande vocale", false) { listen() }, params(bottom = 16))
+
+        panel.addView(label("TRADUCTION HORS LIGNE", 11f, 0xFFA0AEC4.toInt(), true), params(bottom = 8))
+        translationInput = EditText(this).apply {
+            setTextColor(Color.WHITE); setHintTextColor(0xFF78879D.toInt())
+            hint = "Texte à traduire"; minLines = 2
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = shape(0xFF141F30.toInt(), 14)
+        }
+        panel.addView(translationInput, params(bottom = 8))
+        val languageRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val source = EditText(this).apply {
+            setText("fr"); setSingleLine(true); setTextColor(Color.WHITE); textSize = 14f
+            hint = "Source"; background = shape(0xFF141F30.toInt(), 12)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+        val target = EditText(this).apply {
+            setText("en"); setSingleLine(true); setTextColor(Color.WHITE); textSize = 14f
+            hint = "Cible"; background = shape(0xFF141F30.toInt(), 12)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+        }
+        languageRow.addView(source, LinearLayout.LayoutParams(0, dp(48), 1f).apply { rightMargin = dp(6) })
+        languageRow.addView(target, LinearLayout.LayoutParams(0, dp(48), 1f).apply { leftMargin = dp(6) })
+        panel.addView(languageRow, params(bottom = 8))
+        panel.addView(actionButton("Traduire", true) {
+            val text = translationInput.text.toString().trim()
+            if (text.isBlank()) show("Saisis un texte à traduire.")
+            else {
+                show("Vérification / téléchargement du modèle de langue…")
+                OfflineTranslationService().translate(
+                    text, source.text.toString().trim(), target.text.toString().trim(),
+                    onReady = { runOnUiThread { show("Modèle prêt · traduction sur le téléphone") } },
+                    onSuccess = { result -> runOnUiThread {
+                        translationResult.text = result
+                        show("Traduction terminée · hors ligne après téléchargement du modèle")
+                    } },
+                    onError = { error -> runOnUiThread { show(error) } }
+                )
+            }
+        }, params(bottom = 8))
+        translationResult = label("La traduction apparaîtra ici.", 14f, 0xFFD7E0EE.toInt(), false)
+        panel.addView(card(translationResult), params(bottom = 16))
         panel.addView(label(
-            "Dis : prends une photo, état, stop ou aide. La reconnaissance dépend du service vocal installé sur Android.",
+            "OCR et détection : modèles embarqués, traitement sur l’appareil. Traduction : le premier téléchargement du couple de langues nécessite Internet ; les traductions suivantes se font localement.",
             12f, 0xFF8E9DB3.toInt(), false
         ))
         panel.addView(label(
-            "Le téléphone est le calculateur. Les modèles IA hors ligne (assistant, vision, OCR et traduction) seront ajoutés dans les prochaines étapes.",
+            "La reconnaissance vocale Android demande le mode hors ligne en priorité, mais dépend du moteur installé. Les poids Qwen/Whisper sont catalogués ; leurs moteurs natifs doivent encore être reliés avant de pouvoir discuter avec ces modèles.",
             12f, 0xFF8E9DB3.toInt(), false
-        ), params(top = 16))
-        return ScrollView(this).apply {
-            isFillViewport = true
-            addView(panel)
-        }
+        ), params(top = 12))
+        return ScrollView(this).apply { isFillViewport = true; addView(panel) }
     }
 
     private fun connect() {
@@ -105,7 +148,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         show("Capture en cours…")
         worker.execute {
             try {
-                val image: Bitmap = GlassesHttpClient().capture(ip)
+                val image = GlassesHttpClient().capture(ip)
+                lastBitmap = image
                 runOnUiThread {
                     preview.setImageBitmap(image)
                     show("Image reçue · " + image.width + " × " + image.height)
@@ -116,17 +160,37 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun runOcr() {
+        val bitmap = lastBitmap
+        if (bitmap == null) { show("Prends d’abord une photo."); return }
+        show("Lecture du texte…")
+        vision.readText(bitmap).addOnSuccessListener { text ->
+            translationInput.setText(text)
+            show("OCR terminé · texte copié dans la zone de traduction")
+            speak(text.take(350))
+        }.addOnFailureListener { error ->
+            show("OCR impossible · " + (error.localizedMessage ?: "erreur"))
+        }
+    }
+
+    private fun detectObjects() {
+        val bitmap = lastBitmap
+        if (bitmap == null) { show("Prends d’abord une photo."); return }
+        show("Analyse des objets…")
+        vision.describeObjects(bitmap).addOnSuccessListener { result ->
+            show(result); speak(result.take(300))
+        }.addOnFailureListener { error ->
+            show("Vision impossible · " + (error.localizedMessage ?: "erreur"))
+        }
+    }
+
     private fun listen() {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            show("Service vocal Android indisponible")
-            speak("La reconnaissance vocale n'est pas disponible.")
-            return
+            show("Service vocal Android indisponible"); speak("La reconnaissance vocale n'est pas disponible."); return
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 4102)
-            return
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 4102); return
         }
-
         recognizer?.destroy()
         recognizer = SpeechRecognizer.createSpeechRecognizer(this)
         recognizer?.setRecognitionListener(object : RecognitionListener {
@@ -141,8 +205,13 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                 when (VoiceCommandRouter.route(phrase)) {
                     VoiceCommandRouter.Action.CAPTURE -> { speak("Je prends une photo."); capture() }
                     VoiceCommandRouter.Action.STATUS -> connect()
+                    VoiceCommandRouter.Action.OCR -> runOcr()
+                    VoiceCommandRouter.Action.DETECT -> detectObjects()
                     VoiceCommandRouter.Action.STOP -> { show("Aucune capture automatique active"); speak("Arrêté.") }
-                    VoiceCommandRouter.Action.HELP -> { show("Commandes : photo, état, stop, aide"); speak("Dites photo, état, stop ou aide.") }
+                    VoiceCommandRouter.Action.HELP -> {
+                        show("Commandes : photo, lis le texte, décris les objets, état, stop")
+                        speak("Dites photo, lis le texte, décris les objets, état ou stop.")
+                    }
                     VoiceCommandRouter.Action.UNKNOWN -> { show("Commande inconnue : " + phrase); speak("Commande non reconnue.") }
                 }
             }
@@ -152,6 +221,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "fr-FR")
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             putExtra(RecognizerIntent.EXTRA_PROMPT, "Parlez à JARVIS")
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         }
@@ -165,58 +235,39 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     }
 
     private fun show(message: String) { status.text = message }
-
     private fun speak(message: String) {
-        if (ttsReady) tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "jarvis")
+        if (ttsReady && message.isNotBlank()) tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "jarvis")
     }
-
     override fun onInit(result: Int) {
         ttsReady = result == TextToSpeech.SUCCESS
         if (ttsReady) tts?.language = Locale.FRENCH
     }
-
     override fun onDestroy() {
-        recognizer?.destroy()
-        tts?.stop()
-        tts?.shutdown()
-        worker.shutdownNow()
-        super.onDestroy()
+        recognizer?.destroy(); vision.close(); tts?.stop(); tts?.shutdown()
+        worker.shutdownNow(); super.onDestroy()
     }
-
     private fun label(value: String, size: Float, color: Int, bold: Boolean) =
         TextView(this).apply {
-            text = value
-            textSize = size
-            setTextColor(color)
+            text = value; textSize = size; setTextColor(color)
             if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
-
     private fun card(child: TextView) = LinearLayout(this).apply {
         setPadding(dp(15), dp(14), dp(15), dp(14))
-        background = shape(0xFF141F30.toInt(), 16)
-        addView(child)
+        background = shape(0xFF141F30.toInt(), 16); addView(child)
     }
-
     private fun actionButton(value: String, primary: Boolean, action: () -> Unit) =
         Button(this).apply {
-            text = value
-            isAllCaps = false
+            text = value; isAllCaps = false
             setTextColor(if (primary) 0xFF071417.toInt() else Color.WHITE)
             background = shape(if (primary) 0xFF72E0C0.toInt() else 0xFF1C2B3F.toInt(), 14)
-            minHeight = dp(48)
-            setOnClickListener { action() }
+            minHeight = dp(48); setOnClickListener { action() }
         }
-
     private fun shape(color: Int, radius: Int) = GradientDrawable().apply {
-        setColor(color)
-        cornerRadius = dp(radius).toFloat()
+        setColor(color); cornerRadius = dp(radius).toFloat()
     }
-
     private fun params(top: Int = 0, bottom: Int = 0) =
         LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-            topMargin = dp(top)
-            bottomMargin = dp(bottom)
+            topMargin = dp(top); bottomMargin = dp(bottom)
         }
-
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 }
