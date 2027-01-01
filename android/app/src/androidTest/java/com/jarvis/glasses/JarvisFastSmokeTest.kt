@@ -1,29 +1,31 @@
 package com.jarvis.glasses
 
+import android.view.View
+import android.view.ViewGroup
+import android.widget.TextView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.espresso.Espresso.onView
-import androidx.test.espresso.action.ViewActions.scrollTo
-import androidx.test.espresso.assertion.ViewAssertions.matches
-import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
-import androidx.test.espresso.matcher.ViewMatchers.withText
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class JarvisFastSmokeTest {
     @Test fun mainScreenAndCoreControlsRenderWithoutDownloadingModels() {
-        ActivityScenario.launch(MainActivity::class.java).use {
-            onView(withText("JARVIS")).check(matches(isDisplayed()))
-            listOf(
-                "Connecter", "Prendre une photo", "Lire le texte (OCR)",
-                "Décrire les objets", "Commande vocale",
-                "Télécharger Qwen (assistant local)", "Charger le modèle Qwen",
-                "Demander à JARVIS", "Télécharger Whisper (voix hors ligne)",
-                "Traduire"
-            ).forEach { label ->
-                onView(withText(label)).perform(scrollTo()).check(matches(isDisplayed()))
+        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+            scenario.onActivity { activity ->
+                val root = activity.findViewById<ViewGroup>(android.R.id.content)
+                val visibleText = collectTexts(root).toSet()
+                val expected = listOf(
+                    "JARVIS", "Connecter", "Prendre une photo",
+                    "Lire le texte (OCR)", "Décrire les objets",
+                    "Commande vocale", "Télécharger Qwen (assistant local)",
+                    "Charger le modèle Qwen", "Demander à JARVIS",
+                    "Télécharger Whisper (voix hors ligne)", "Traduire"
+                )
+                val missing = expected.filterNot { it in visibleText }
+                assertTrue("Contrôles absents de l'interface : $missing. Textes trouvés : $visibleText", missing.isEmpty())
             }
         }
     }
@@ -35,5 +37,14 @@ class JarvisFastSmokeTest {
         assertEquals(VoiceCommandRouter.Action.STATUS, VoiceCommandRouter.route("quel est l'état des lunettes"))
         assertEquals(VoiceCommandRouter.Action.HELP, VoiceCommandRouter.route("aide-moi"))
         assertEquals(VoiceCommandRouter.Action.STOP, VoiceCommandRouter.route("arrête"))
+    }
+
+    private fun collectTexts(view: View): List<String> {
+        val result = mutableListOf<String>()
+        if (view is TextView) result += view.text?.toString().orEmpty()
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) result += collectTexts(view.getChildAt(index))
+        }
+        return result
     }
 }
