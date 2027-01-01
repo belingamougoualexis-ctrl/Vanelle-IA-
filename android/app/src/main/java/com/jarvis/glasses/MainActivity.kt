@@ -13,6 +13,9 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.view.ViewGroup
+import android.text.InputType
+import ai.picovoice.porcupine.Porcupine
+import ai.picovoice.porcupine.PorcupineManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
@@ -32,6 +35,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private var recognizer: SpeechRecognizer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
+    private var wakeWordManager: PorcupineManager? = null
+    private lateinit var wakeKeyInput: EditText
     private var lastBitmap: Bitmap? = null
     private lateinit var vision: VisionService
     private lateinit var localAi: LocalAiModels
@@ -80,7 +85,19 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         panel.addView(actionButton("Prendre une photo", true) { capture() }, params(bottom = 8))
         panel.addView(actionButton("Lire le texte (OCR)", false) { runOcr() }, params(bottom = 8))
         panel.addView(actionButton("Décrire les objets", false) { detectObjects() }, params(bottom = 8))
-        panel.addView(actionButton("Commande vocale", false) { listen() }, params(bottom = 16))
+        panel.addView(actionButton("Commande vocale", false) { listen() }, params(bottom = 8))
+        wakeKeyInput = EditText(this).apply {
+            setSingleLine(true)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setTextColor(Color.WHITE); setHintTextColor(0xFF78879D.toInt())
+            hint = "Clé Picovoice (à obtenir gratuitement)"
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = shape(0xFF141F30.toInt(), 14)
+        }
+        panel.addView(wakeKeyInput, params(bottom = 8))
+        panel.addView(actionButton("Activer le réveil vocal « Jarvis »", true) {
+            startWakeWord()
+        }, params(bottom = 16))
 
         panel.addView(label("ASSISTANT IA LOCAL", 11f, 0xFFA0AEC4.toInt(), true), params(bottom = 8))
         chatInput = EditText(this).apply {
@@ -275,7 +292,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun listen() {
+    private fun listen(fromWakeWord: Boolean = false) {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             show("Service vocal Android indisponible"); speak("La reconnaissance vocale n'est pas disponible."); return
         }
@@ -290,7 +307,10 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             override fun onRmsChanged(value: Float) {}
             override fun onBufferReceived(buffer: ByteArray?) {}
             override fun onEndOfSpeech() { show("Analyse de la commande…") }
-            override fun onError(error: Int) { show("Erreur de reconnaissance · " + error) }
+            override fun onError(error: Int) {
+                show("Erreur de reconnaissance · " + error)
+                if (fromWakeWord) restartWakeWord()
+            }
             override fun onResults(results: Bundle?) {
                 val phrase = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                 when (VoiceCommandRouter.route(phrase)) {
@@ -305,6 +325,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     }
                     VoiceCommandRouter.Action.UNKNOWN -> { show("Commande inconnue : " + phrase); speak("Commande non reconnue.") }
                 }
+                if (fromWakeWord) restartWakeWord()
             }
             override fun onPartialResults(results: Bundle?) {}
             override fun onEvent(eventType: Int, params: Bundle?) {}
@@ -324,7 +345,54 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
             if (requestCode == 4102) listen()
             if (requestCode == 4103) transcribeWithWhisper()
-        } else if (requestCode == 4102 || requestCode == 4103) show("Autorisation micro refusée")
+            if (requestCode == 4104) startWakeWord()
+        } else if (requestCode == 4102 || requestCode == 4103 || requestCode == 4104) show("Autorisation micro refusée")
+    }
+
+    private fun startWakeWord() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 4104)
+            return
+        }
+        val key = wakeKeyInput.text.toString().trim().ifBlank {
+            getSharedPreferences("jarvis", MODE_PRIVATE).getString("picovoice_key", "").orEmpty()
+        }
+        if (key.isBlank()) {
+            show("Ajoute ta clé Picovoice pour activer « Jarvis ».")
+            return
+        }
+        getSharedPreferences("jarvis", MODE_PRIVATE).edit().putString("picovoice_key", key).apply()
+        try {
+            if (wakeWordManager == null) {
+                wakeWordManager = PorcupineManager.Builder()
+                    .setAccessKey(key)
+                    .setKeyword(Porcupine.BuiltInKeyword.JARVIS)
+                    .setSensitivity(0.65f)
+                    .build(this) {
+                        runOnUiThread {
+                            show("Mot « Jarvis » détecté · je t'écoute…")
+                            speak("Oui, je vous écoute.")
+                            try { wakeWordManager?.stop() } catch (_: Exception) {}
+                            listen(fromWakeWord = true)
+                        }
+                    }
+            }
+            wakeWordManager?.start()
+            show("Réveil vocal actif · dis « Jarvis »")
+        } catch (error: Exception) {
+            wakeWordManager?.delete()
+            wakeWordManager = null
+            show("Activation vocale impossible · " + (error.message ?: "vérifie la clé Picovoice"))
+        }
+    }
+
+    private fun restartWakeWord() {
+        try {
+            wakeWordManager?.start()
+            show("Je reste à l'écoute · dis « Jarvis »")
+        } catch (error: Exception) {
+            show("Réveil vocal arrêté · " + (error.message ?: "erreur"))
+        }
     }
 
     private fun show(message: String) { status.text = message }
@@ -336,7 +404,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         if (ttsReady) tts?.language = Locale.FRENCH
     }
     override fun onDestroy() {
-        recognizer?.destroy(); vision.close(); localAi.close(); tts?.stop(); tts?.shutdown()
+        recognizer?.destroy(); wakeWordManager?.stop(); wakeWordManager?.delete(); wakeWordManager = null
+        vision.close(); localAi.close(); tts?.stop(); tts?.shutdown()
         worker.shutdownNow(); super.onDestroy()
     }
     private fun label(value: String, size: Float, color: Int, bold: Boolean) =
