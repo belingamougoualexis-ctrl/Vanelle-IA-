@@ -130,9 +130,9 @@ class JarvisAcceptanceSuite {
                 color = Color.BLACK; textSize = 110f; typeface = android.graphics.Typeface.DEFAULT_BOLD
             }
             canvas.drawText("JARVIS TEST 123", 45f, 300f, paint)
-            val ocr = vision.readText(bitmap).get(90, TimeUnit.SECONDS)
+            val ocr = com.google.android.gms.tasks.Tasks.await(vision.readText(bitmap), 90, TimeUnit.SECONDS)
             assertTrue("OCR did not find JARVIS: $ocr", ocr.contains("JARVIS", true))
-            val detected = vision.describeObjects(bitmap).get(90, TimeUnit.SECONDS)
+            val detected = com.google.android.gms.tasks.Tasks.await(vision.describeObjects(bitmap), 90, TimeUnit.SECONDS)
             assertNotNull("Object detector returned null", detected)
             assertTrue("Object detection pipeline returned empty result", detected.isNotBlank())
         } finally { vision.close(); bitmap.recycle() }
