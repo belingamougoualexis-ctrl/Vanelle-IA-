@@ -77,9 +77,9 @@ class JarvisFullFlowTest {
         canvas.drawText("JARVIS TEST 123", 45f, 260f, paint)
         val vision = VisionService()
         try {
-            val recognized = vision.readText(bitmap).get(90, TimeUnit.SECONDS)
+            val recognized = com.google.android.gms.tasks.Tasks.await(vision.readText(bitmap), 90, TimeUnit.SECONDS)
             assertTrue("OCR did not recognize generated text: $recognized", recognized.contains("JARVIS", ignoreCase = true))
-            val objects = vision.describeObjects(bitmap).get(90, TimeUnit.SECONDS)
+            val objects = com.google.android.gms.tasks.Tasks.await(vision.describeObjects(bitmap), 90, TimeUnit.SECONDS)
             assertNotNull(objects)
             assertTrue(objects.isNotBlank())
         } finally {
