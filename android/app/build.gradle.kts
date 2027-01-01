@@ -12,7 +12,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 1
-        versionName = "0.2.0"
+        versionName = "0.3.0"
     }
 
     compileOptions {
@@ -23,7 +23,9 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
 
+dependencies {
     // Bundled on-device OCR/object detection; translation packs are downloaded once per language pair.
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:object-detection:17.0.2")
