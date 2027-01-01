@@ -1,0 +1,15 @@
+**/build/
+.gradle/
+local.properties
+.idea/
+*.iml
+.DS_Store
+firmware/sdkconfig
+firmware/sdkconfig.old
+firmware/managed_components/
+models/
+*.tflite
+*.onnx
+*.gguf
+*.apk
+*.aab
