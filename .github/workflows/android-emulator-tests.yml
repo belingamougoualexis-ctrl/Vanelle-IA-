@@ -5,6 +5,10 @@ on:
     branches: [ master ]
   workflow_dispatch:
 
+concurrency:
+  group: jarvis-android-emulator-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   emulator-full-test:
     runs-on: ubuntu-latest
@@ -78,7 +82,7 @@ jobs:
 
       - name: Capture emulator logcat for diagnosis
         if: always()
-        run: adb logcat -d -v threadtime > jarvis-emulator-logcat.txt || true
+        run: timeout 20s adb logcat -d -v threadtime > jarvis-emulator-logcat.txt || true
 
       - name: Upload APK, test reports and device logs
         if: always()
