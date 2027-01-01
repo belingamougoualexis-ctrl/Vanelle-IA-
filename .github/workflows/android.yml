@@ -17,7 +17,7 @@ on:
 jobs:
   emulator-full-test:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
@@ -31,29 +31,30 @@ jobs:
         with:
           accept-android-sdk-licenses: true
           packages: platform-tools platforms;android-35 build-tools;35.0.0 cmake;3.22.1 ndk;27.2.12479018
-      - name: Build debug APK
+      - name: Build debug APK and instrumentation tests
         working-directory: android
         run: gradle :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace
-      - name: Run full Android emulator test suite
+      - name: Run full Android emulator acceptance suite
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           target: google_apis
           arch: x86_64
           profile: pixel_2
-          ram-size: 4096M
-          disk-size: 8192M
+          ram-size: 6144M
+          disk-size: 16384M
           emulator-boot-timeout: 900
           disable-animations: true
           script: cd android && gradle :app:connectedDebugAndroidTest --stacktrace
-      - name: Upload APK and instrumentation reports
+      - name: Upload APK, test reports and device logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: jarvis-glasses-emulator-test-results
+          name: jarvis-glasses-emulator-acceptance-results
           path: |
             android/app/build/outputs/apk/debug/app-debug.apk
+            android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             android/app/build/reports/androidTests/connected/**
             android/app/build/outputs/androidTest-results/connected/**
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 30
