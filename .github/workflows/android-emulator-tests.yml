@@ -1,6 +1,8 @@
 name: Android emulator acceptance tests
 
 on:
+  push:
+    branches: [ master ]
   workflow_dispatch:
 
 jobs:
@@ -34,9 +36,10 @@ jobs:
 
       - name: Build debug APK and instrumentation tests
         working-directory: android
-        run: gradle :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace --parallel
+        run: gradle :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace --parallel --console=plain
 
-      - name: Run full Android emulator acceptance suite
+      - name: Run fast emulator smoke tests (no model downloads)
+        if: github.event_name == 'push'
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
@@ -49,7 +52,33 @@ jobs:
           disable-linux-hw-accel: false
           emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim"
           disable-animations: true
-          script: cd android && gradle :app:connectedDebugAndroidTest --stacktrace --parallel
+          script: |
+            cd android
+            echo '=== JARVIS FAST SMOKE TESTS: UI + VOICE ROUTER (NO MODEL DOWNLOADS) ==='
+            gradle :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.jarvis.glasses.JarvisFastSmokeTest --stacktrace --console=plain --info
+
+      - name: Run full Android emulator acceptance suite (models and translations)
+        if: github.event_name == 'workflow_dispatch'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          ram-size: 6144M
+          disk-size: 16384M
+          emulator-boot-timeout: 300
+          disable-linux-hw-accel: false
+          emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim"
+          disable-animations: true
+          script: |
+            cd android
+            echo '=== JARVIS FULL ACCEPTANCE: QWEN + WHISPER + OCR + OBJECTS + 40 TRANSLATIONS ==='
+            gradle :app:connectedDebugAndroidTest --stacktrace --parallel --console=plain --info
+
+      - name: Capture emulator logcat for diagnosis
+        if: always()
+        run: adb logcat -d -v threadtime > jarvis-emulator-logcat.txt || true
 
       - name: Upload APK, test reports and device logs
         if: always()
@@ -61,5 +90,6 @@ jobs:
             android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             android/app/build/reports/androidTests/connected/**
             android/app/build/outputs/androidTest-results/connected/**
+            jarvis-emulator-logcat.txt
           if-no-files-found: warn
           retention-days: 30
