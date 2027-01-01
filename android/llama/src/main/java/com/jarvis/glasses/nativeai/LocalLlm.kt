@@ -1,7 +1,5 @@
 package com.jarvis.glasses.nativeai
 
-import com.jarvis.glasses.OfflineFactAnswers
-
 object LocalLlm {
     @Volatile private var loaded = false
     init { System.loadLibrary("jarvis_llama") }
@@ -17,7 +15,6 @@ object LocalLlm {
     @Synchronized fun answer(question: String, maxTokens: Int = 160): String {
         check(loaded) { "Charge d'abord le modèle Qwen." }
         val cleanQuestion = question.trim()
-        OfflineFactAnswers.answer(cleanQuestion)?.let { return it }
         val prompt = "<|im_start|>system\\n" +
             "Tu es JARVIS, assistant vocal fiable. Réponds en français sauf demande contraire. " +
             "Donne une réponse courte, directe et factuelle. Ne devine jamais une information. " +
