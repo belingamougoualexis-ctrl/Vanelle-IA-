@@ -1,0 +1,162 @@
+package com.jarvis.glasses
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.scrollTo
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.withText
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+@RunWith(AndroidJUnit4::class)
+class JarvisAcceptanceSuite {
+    private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test fun fullInterfaceLaunchAndVisibleControls() {
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withText("JARVIS")).check(matches(isDisplayed()))
+            listOf("Connecter", "Prendre une photo", "Lire le texte (OCR)",
+                "Décrire les objets", "Commande vocale",
+                "Télécharger Qwen (assistant local)", "Demander à JARVIS",
+                "Télécharger Whisper (voix hors ligne)", "Traduire").forEach { label ->
+                onView(withText(label)).perform(scrollTo()).check(matches(isDisplayed()))
+            }
+        }
+    }
+
+    @Test fun qwenAnswersAtLeastThirtyDifferentConversationQuestions() {
+        downloadAndWait(LocalModelManager.qwen, 35)
+        val ai = LocalAiModels(context)
+        try {
+            assertTrue("Qwen native loading failed", ai.loadAssistant())
+            val cases = listOf(
+                "Combien font 2 + 2 ?" to listOf("4", "quatre"),
+                "Combien font 7 fois 8 ?" to listOf("56", "cinquante-six"),
+                "Combien font 144 divisé par 12 ?" to listOf("12", "douze"),
+                "Quel est le contraire de chaud ?" to listOf("froid"),
+                "Donne le pluriel de cheval en français." to listOf("chevaux"),
+                "Quelle est la capitale du Cameroun ?" to listOf("yaoundé"),
+                "Quelle est la capitale du Japon ?" to listOf("tokyo"),
+                "Quelle planète est surnommée la planète rouge ?" to listOf("mars"),
+                "Quel gaz les plantes absorbent-elles principalement pour la photosynthèse ?" to listOf("dioxyde", "co2", "carbone"),
+                "À quelle température l'eau bout-elle au niveau de la mer en degrés Celsius ?" to listOf("100", "cent"),
+                "Combien de côtés possède un hexagone ?" to listOf("6", "six"),
+                "Quel océan se trouve entre l'Afrique et l'Australie ?" to listOf("indien"),
+                "Qui a écrit Les Misérables ?" to listOf("victor hugo"),
+                "Quelle est la monnaie utilisée au Japon ?" to listOf("yen"),
+                "Combien de minutes y a-t-il dans deux heures ?" to listOf("120", "cent vingt"),
+                "Explique en une phrase ce qu'est la gravité." to listOf("attraction", "attire", "gravitation"),
+                "Donne deux sources d'énergie renouvelable." to listOf("solaire", "éolien", "vent", "hydraul"),
+                "Pourquoi faut-il boire de l'eau ?" to listOf("hydrat", "eau"),
+                "Traduis 'Good morning' en français." to listOf("bonjour"),
+                "Traduis 'Thank you' en français." to listOf("merci"),
+                "Résume : Le soleil fournit de la lumière et de la chaleur à la Terre." to listOf("soleil", "lumière", "chaleur"),
+                "Donne un synonyme de rapide." to listOf("vite", "prompt", "rapide"),
+                "Quelle est la première lettre de l'alphabet grec ?" to listOf("alpha"),
+                "Combien font 15 + 27 ?" to listOf("42", "quarante-deux"),
+                "Quel organe pompe le sang dans le corps humain ?" to listOf("cœur", "coeur"),
+                "Quel est le plus grand mammifère connu ?" to listOf("baleine"),
+                "Pourquoi le ciel paraît-il bleu en journée ?" to listOf("diffusion", "lumière"),
+                "Cite les trois états classiques de la matière." to listOf("solide", "liquide", "gaz"),
+                "Quel continent abrite le désert du Sahara ?" to listOf("afrique"),
+                "Si tous les chats sont des animaux et Minou est un chat, Minou est-il un animal ?" to listOf("oui", "animal")
+            )
+            assertTrue("At least 30 cases required", cases.size >= 30)
+            val failures = mutableListOf<String>()
+            cases.forEachIndexed { index, (question, expectedAny) ->
+                val answer = ai.ask("Réponds en français, clairement et sans inventer : $question")
+                val normalized = answer.lowercase()
+                if (answer.isBlank() || answer.length > 5000 ||
+                    listOf("exception", "fatal error", "native crash").any { normalized.contains(it) } ||
+                    expectedAny.none { normalized.contains(it) }) {
+                    failures += "Q" + (index + 1) + ": attendu un indice parmi " + expectedAny + " ; réponse=" + answer.take(240)
+                }
+            }
+            assertTrue("Échecs conversationnels :\n" + failures.joinToString("\n"), failures.isEmpty())
+        } finally { ai.close() }
+    }
+
+    @Test fun fortyTranslationsAcrossTenLanguages() {
+        val languages = listOf("en", "es", "de", "it", "pt", "nl", "ru", "ja", "zh", "ar")
+        val phrases = listOf("Bonjour", "Merci")
+        val failures = mutableListOf<String>()
+        var count = 0
+        for (language in languages) {
+            for (phrase in phrases) {
+                val forward = translateAndWait(phrase, "fr", language)
+                count++
+                if (forward.isBlank() || forward.equals(phrase, true)) failures += "fr->$language '$phrase': '$forward'"
+                val backward = translateAndWait(forward, language, "fr")
+                count++
+                if (backward.isBlank() || backward.equals(forward, true)) failures += "$language->fr '$forward': '$backward'"
+            }
+        }
+        assertEquals("Exactly 40 translation operations required", 40, count)
+        assertTrue("Translation failures: " + failures.joinToString("; "), failures.isEmpty())
+    }
+
+    @Test fun objectDetectionAndOcrProcessBitmapInputs() {
+        val vision = VisionService()
+        val bitmap = Bitmap.createBitmap(1200, 700, Bitmap.Config.ARGB_8888)
+        try {
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(Color.WHITE)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.BLACK; textSize = 110f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            }
+            canvas.drawText("JARVIS TEST 123", 45f, 300f, paint)
+            val ocr = vision.readText(bitmap).get(90, TimeUnit.SECONDS)
+            assertTrue("OCR did not find JARVIS: $ocr", ocr.contains("JARVIS", true))
+            val detected = vision.describeObjects(bitmap).get(90, TimeUnit.SECONDS)
+            assertNotNull("Object detector returned null", detected)
+            assertTrue("Object detection pipeline returned empty result", detected.isNotBlank())
+        } finally { vision.close(); bitmap.recycle() }
+    }
+
+    private fun translateAndWait(text: String, source: String, target: String): String {
+        val latch = CountDownLatch(1)
+        var result = ""
+        var error = ""
+        OfflineTranslationService().translate(text, source, target,
+            onReady = {},
+            onSuccess = { result = it; latch.countDown() },
+            onError = { error = it; latch.countDown() })
+        assertTrue("Timeout translating $source->$target '$text'", latch.await(12, TimeUnit.MINUTES))
+        assertTrue("Translation $source->$target failed: $error", error.isBlank())
+        return result
+    }
+
+    private fun downloadAndWait(model: LocalModelManager.Model, timeoutMinutes: Long) {
+        if (LocalModelManager.ready(context, model)) return
+        val id = LocalModelManager.download(context, model)
+        assertTrue("Could not enqueue " + model.title, id > 0)
+        val manager = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
+        val deadline = android.os.SystemClock.elapsedRealtime() + TimeUnit.MINUTES.toMillis(timeoutMinutes)
+        while (android.os.SystemClock.elapsedRealtime() < deadline) {
+            val cursor = manager.query(android.app.DownloadManager.Query().setFilterById(id))
+            try {
+                if (cursor != null && cursor.moveToFirst()) {
+                    when (cursor.getInt(cursor.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_STATUS))) {
+                        android.app.DownloadManager.STATUS_SUCCESSFUL -> {
+                            assertTrue(LocalModelManager.ready(context, model)); return
+                        }
+                        android.app.DownloadManager.STATUS_FAILED -> fail("Download " + model.title + " failed, reason=" +
+                            cursor.getInt(cursor.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_REASON)))
+                    }
+                }
+            } finally { cursor?.close() }
+            android.os.SystemClock.sleep(3000)
+        }
+        fail("Timed out downloading " + model.title)
+    }
+}
