@@ -31,6 +31,7 @@ dependencies {
     implementation("com.google.mlkit:text-recognition:16.0.1")
     implementation("com.google.mlkit:object-detection:17.0.2")
     implementation("com.google.mlkit:translate:17.0.3")
+    implementation("ai.picovoice:porcupine-android:4.0.2")
     implementation(project(":llama"))
     implementation(project(":whisper"))
 }
