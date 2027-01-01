@@ -21,7 +21,7 @@ object LocalModelManager {
         return try {
             file.inputStream().use { input ->
                 val header = ByteArray(4)
-                input.read(header) == 4 && String(header, Charsets.US_ASCII) == if (model.fileName.endsWith(".gguf")) "GGUF" else "ggml"
+                input.read(header) == 4 && String(header, Charsets.US_ASCII) == (if (model.fileName.endsWith(".gguf")) "GGUF" else "ggml")
             }
         } catch (_: Exception) {
             false
