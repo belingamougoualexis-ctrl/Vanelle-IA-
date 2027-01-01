@@ -234,7 +234,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                     val speedText = if (speed > 0L) String.format(Locale.US, "%.2f Mo/s", speed / 1048576.0) else "calcul de la vitesse…"
                     val eta = if (total > downloaded && speed > 0L) {
                         val seconds = (total - downloaded) / speed
-                        val remaining = if (seconds >= 3600) "$" + "{seconds / 3600} h $" + "{(seconds % 3600) / 60} min" else if (seconds >= 60) "$" + "{seconds / 60} min $" + "{seconds % 60} s" else "$" + "seconds s"
+                        val remaining = if (seconds >= 3600) "${seconds / 3600} h ${(seconds % 3600) / 60} min" else if (seconds >= 60) "${seconds / 60} min ${seconds % 60} s" else "$seconds s"
                         " · reste " + remaining
                     } else ""
                     when (state) {
@@ -249,7 +249,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
                         }
                         android.app.DownloadManager.STATUS_PAUSED -> lines += model.title + " · EN PAUSE · " + amount + size + " · " + speedText
                         android.app.DownloadManager.STATUS_PENDING -> lines += model.title + " · EN ATTENTE · " + amount + size
-                        else -> lines += model.title + " · " + (if (percent >= 0) "$" + "percent %" else "téléchargement") + " · " + amount + size + " · " + speedText + eta
+                        else -> lines += model.title + " · " + (if (percent >= 0) "$percent %" else "téléchargement") + " · " + amount + size + " · " + speedText + eta
                     }
                 } finally { cursor?.close() }
             }
