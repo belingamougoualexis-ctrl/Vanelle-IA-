@@ -52,8 +52,8 @@ class JarvisFastSmokeTest {
             "La capitale du Niger est Niamey.",
             OfflineFactAnswers.answer("Donne-moi la capitale du Niger.")
         )
-        assertEquals(null, OfflineFactAnswers.answer("Raconte-moi une histoire."))
-        assertEquals(null, OfflineFactAnswers.answer("Quelle est la capitale d'un pays imaginaire ?"))
+        assertTrue(OfflineFactAnswers.answer("Raconte-moi une histoire.") == null)
+        assertTrue(OfflineFactAnswers.answer("Quelle est la capitale d'un pays imaginaire ?") == null)
     }
 
     private fun collectTexts(view: View): List<String> {
