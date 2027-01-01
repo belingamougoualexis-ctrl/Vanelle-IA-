@@ -3,6 +3,12 @@ package com.jarvis.glasses
 import android.app.DownloadManager
 import android.content.Context
 import android.os.SystemClock
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -21,6 +27,7 @@ class JarvisFullFlowTest {
             scenario.onActivity { activity ->
                 assertNotNull(activity.window.decorView)
                 assertTrue(activity.window.decorView.width >= 0)
+                assertTrue(activity.title?.toString()?.contains("JARVIS") ?: true)
             }
         }
     }
@@ -55,6 +62,50 @@ class JarvisFullFlowTest {
         } finally {
             ai.close()
         }
+    }
+
+
+    @Test
+    fun bundledOcrAndObjectDetectionModelsProcessImages() {
+        val bitmap = Bitmap.createBitmap(1000, 500, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(Color.WHITE)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.BLACK
+            textSize = 92f
+        }
+        canvas.drawText("JARVIS TEST 123", 45f, 260f, paint)
+        val vision = VisionService()
+        try {
+            val recognized = vision.readText(bitmap).get(90, TimeUnit.SECONDS)
+            assertTrue("OCR did not recognize generated text: $recognized", recognized.contains("JARVIS", ignoreCase = true))
+            val objects = vision.describeObjects(bitmap).get(90, TimeUnit.SECONDS)
+            assertNotNull(objects)
+            assertTrue(objects.isNotBlank())
+        } finally {
+            vision.close()
+            bitmap.recycle()
+        }
+    }
+
+    @Test
+    fun downloadsFrenchEnglishTranslationPackAndTranslates() {
+        val latch = CountDownLatch(1)
+        var translated = ""
+        var error = ""
+        var modelReady = false
+        OfflineTranslationService().translate(
+            "Bonjour, comment vas-tu ?",
+            "fr",
+            "en",
+            onReady = { modelReady = true },
+            onSuccess = { translated = it; latch.countDown() },
+            onError = { error = it; latch.countDown() }
+        )
+        assertTrue("Translation model download/translation timed out", latch.await(15, TimeUnit.MINUTES))
+        assertTrue("Translation failed: $error", error.isBlank())
+        assertTrue("Translation model was not reported ready", modelReady)
+        assertTrue("Translation result is empty", translated.isNotBlank())
     }
 
     private fun downloadAndWait(model: LocalModelManager.Model, timeoutMs: Long): java.io.File {
