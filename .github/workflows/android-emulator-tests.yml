@@ -57,9 +57,8 @@ jobs:
           emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim"
           disable-animations: true
           script: |
-            cd android
             echo '=== JARVIS FAST SMOKE TESTS: UI + VOICE ROUTER (NO MODEL DOWNLOADS) ==='
-            gradle :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.jarvis.glasses.JarvisFastSmokeTest --stacktrace --console=plain --info
+            cd android && gradle :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.jarvis.glasses.JarvisFastSmokeTest --stacktrace --console=plain --info
 
       - name: Run full Android emulator acceptance suite (models and translations)
         if: github.event_name == 'workflow_dispatch'
@@ -76,9 +75,8 @@ jobs:
           emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim"
           disable-animations: true
           script: |
-            cd android
             echo '=== JARVIS FULL ACCEPTANCE: QWEN + WHISPER + OCR + OBJECTS + 40 TRANSLATIONS ==='
-            gradle :app:connectedDebugAndroidTest --stacktrace --parallel --console=plain --info
+            cd android && gradle :app:connectedDebugAndroidTest --stacktrace --parallel --console=plain --info
 
       - name: Capture emulator logcat for diagnosis
         if: always()
