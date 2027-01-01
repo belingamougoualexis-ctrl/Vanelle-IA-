@@ -30,14 +30,7 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           accept-android-sdk-licenses: true
-          packages: |
-            platform-tools
-            platforms;android-35
-            build-tools;35.0.0
-            cmake;3.22.1
-            ndk;27.2.12479018
-            emulator
-            system-images;android-35;google_apis;x86_64
+          packages: "platform-tools platforms;android-35 build-tools;35.0.0 cmake;3.22.1 ndk;27.2.12479018 emulator system-images;android-35;google_apis;x86_64"
 
       - name: Enable and verify KVM acceleration
         run: |
