@@ -39,6 +39,23 @@ class JarvisFastSmokeTest {
         assertEquals(VoiceCommandRouter.Action.STOP, VoiceCommandRouter.route("arrête"))
     }
 
+    @Test fun offlineCapitalAnswersPreventKnownSmallModelHallucinations() {
+        assertEquals(
+            "La capitale du Cameroun est Yaoundé.",
+            OfflineFactAnswers.answer("Quelle est la capitale du Cameroun ?")
+        )
+        assertEquals(
+            "La capitale du Nigeria est Abuja.",
+            OfflineFactAnswers.answer("What is the capital of Nigeria?")
+        )
+        assertEquals(
+            "La capitale du Niger est Niamey.",
+            OfflineFactAnswers.answer("Donne-moi la capitale du Niger.")
+        )
+        assertEquals(null, OfflineFactAnswers.answer("Raconte-moi une histoire."))
+        assertEquals(null, OfflineFactAnswers.answer("Quelle est la capitale d'un pays imaginaire ?"))
+    }
+
     private fun collectTexts(view: View): List<String> {
         val result = mutableListOf<String>()
         if (view is TextView) result += view.text?.toString().orEmpty()
