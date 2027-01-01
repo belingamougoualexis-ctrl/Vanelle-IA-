@@ -43,7 +43,8 @@ jobs:
           profile: pixel_2
           ram-size: 6144M
           disk-size: 16384M
-          emulator-boot-timeout: 900
+          emulator-boot-timeout: 1200
+          emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim"
           disable-animations: true
           script: cd android && gradle :app:connectedDebugAndroidTest --stacktrace
       - name: Upload APK, test reports and device logs
