@@ -76,8 +76,7 @@ jobs:
           disable-animations: true
           script: |
             echo '=== JARVIS FULL ACCEPTANCE: QWEN + WHISPER + OCR + OBJECTS + 40 TRANSLATIONS ==='
-            cd android
-            gradle :app:connectedDebugAndroidTest --stacktrace --parallel --console=plain --info 2>&1 | tee ../jarvis-gradle-live.log
+            cd android && gradle :app:connectedDebugAndroidTest --stacktrace --parallel --console=plain --info 2>&1 | tee ../jarvis-gradle-live.log
 
       - name: Capture emulator logcat for diagnosis
         if: always()
