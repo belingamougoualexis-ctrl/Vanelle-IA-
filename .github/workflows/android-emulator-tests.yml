@@ -75,28 +75,9 @@ jobs:
           emulator-options: "-no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim"
           disable-animations: true
           script: |
-            set -o pipefail
             echo '=== JARVIS FULL ACCEPTANCE: QWEN + WHISPER + OCR + OBJECTS + 40 TRANSLATIONS ==='
-            echo '=== LIVE STATUS: Android logcat + Gradle output + 30-second heartbeat ==='
-            adb logcat -c
-            adb logcat -v time JARVIS_PROGRESS:I AndroidRuntime:E '*:S' 2>&1 | tee ../jarvis-live-progress.log &
-            LOGCAT_PID=$!
             cd android
-            gradle :app:connectedDebugAndroidTest --stacktrace --parallel --console=plain --info 2>&1 | tee ../jarvis-gradle-live.log &
-            GRADLE_PID=$!
-            (
-              while kill -0 "$GRADLE_PID" 2>/dev/null; do
-                echo "JARVIS HEARTBEAT $(date -u +%FT%TZ): tests toujours actifs; derniers processus:"
-                adb shell ps -A | grep -E 'instrumentation|jarvis|gradle' | head -12 || true
-                sleep 30
-              done
-            ) &
-            HEARTBEAT_PID=$!
-            wait "$GRADLE_PID"
-            TEST_EXIT=$?
-            kill "$HEARTBEAT_PID" "$LOGCAT_PID" 2>/dev/null || true
-            echo "=== JARVIS TEST EXIT CODE: $TEST_EXIT ==="
-            exit "$TEST_EXIT"
+            gradle :app:connectedDebugAndroidTest --stacktrace --parallel --console=plain --info 2>&1 | tee ../jarvis-gradle-live.log
 
       - name: Capture emulator logcat for diagnosis
         if: always()
