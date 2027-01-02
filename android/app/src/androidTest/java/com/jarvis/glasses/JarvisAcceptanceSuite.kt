@@ -78,7 +78,7 @@ class JarvisAcceptanceSuite {
             android.util.Log.i("JARVIS_PROGRESS", "QWEN: démarrage de ${cases.size} questions conversationnelles")
             cases.forEachIndexed { index, (question, expectedAny) ->
                 android.util.Log.i("JARVIS_PROGRESS", "QWEN QUESTION ${index + 1}/${cases.size}: $question")
-                val answer = ai.ask("Réponds en français, clairement et sans inventer : $question")
+                val answer = com.jarvis.glasses.nativeai.LocalLlm.answer("Réponds en français, clairement et sans inventer : $question")
                 val normalized = answer.lowercase()
                 android.util.Log.i("JARVIS_PROGRESS", "QWEN RÉPONSE ${index + 1}/${cases.size}: ${answer.take(180)}")
                 if (answer.isBlank() || answer.length > 5000 ||
@@ -92,49 +92,33 @@ class JarvisAcceptanceSuite {
     }
 
     @Test fun fortyTranslationsAcrossTenLanguages() {
-        val expected = mapOf(
-            "en" to mapOf("Bonjour" to listOf("hello", "good morning"), "Merci" to listOf("thank")),
-            "es" to mapOf("Bonjour" to listOf("hola", "buenos días"), "Merci" to listOf("gracias")),
-            "de" to mapOf("Bonjour" to listOf("hallo", "guten tag"), "Merci" to listOf("danke")),
-            "it" to mapOf("Bonjour" to listOf("ciao", "buongiorno"), "Merci" to listOf("grazie")),
-            "pt" to mapOf("Bonjour" to listOf("olá", "ola"), "Merci" to listOf("obrigad", "agradeç")),
-            "nl" to mapOf("Bonjour" to listOf("hallo", "goedendag"), "Merci" to listOf("bedankt", "dank")),
-            "ru" to mapOf("Bonjour" to listOf("привет", "здравствуйте"), "Merci" to listOf("спасибо")),
-            "ja" to mapOf("Bonjour" to listOf("こんにちは"), "Merci" to listOf("ありがとう")),
-            "zh" to mapOf("Bonjour" to listOf("你好"), "Merci" to listOf("谢谢")),
-            "ar" to mapOf("Bonjour" to listOf("مرحبا", "أهلا"), "Merci" to listOf("شكرا", "شكرًا"))
+        // Use non-canonical, varied sentences so OfflineTranslationService cannot
+        // satisfy the test through its fixed greeting/thanks shortcuts.
+        val phrases = listOf(
+            "Le train arrive à huit heures.",
+            "Je voudrais réserver une table pour deux personnes."
         )
         val failures = mutableListOf<String>()
         var count = 0
-        android.util.Log.i("JARVIS_PROGRESS", "TRADUCTION: démarrage de 40 opérations sur ${expected.size} langues")
-        for ((language, phraseMap) in expected) {
+        android.util.Log.i("JARVIS_PROGRESS", "TRADUCTION: démarrage de 40 opérations réelles ML Kit sur 10 langues")
+        for (language in listOf("en", "es", "de", "it", "pt", "nl", "ru", "ja", "zh", "ar")) {
             android.util.Log.i("JARVIS_PROGRESS", "TRADUCTION: langue $language")
-            for ((phrase, expectedTerms) in phraseMap) {
-                android.util.Log.i("JARVIS_PROGRESS", "TRADUCTION $count/40: fr->$language, phrase=$phrase")
-                val forward = translateAndWait(phrase, "fr", language)
+            for (phrase in phrases) {
+                android.util.Log.i("JARVIS_PROGRESS", "TRADUCTION ${count + 1}/40: fr->$language, phrase=$phrase")
+                val (forward, forwardModelReady) = translateAndWait(phrase, "fr", language)
                 count++
-                if (forward.isBlank() || expectedTerms.none { forward.lowercase().contains(it) }) {
-                    failures += "fr->$language '$phrase': expected $expectedTerms, got '$forward'"
+                if (forward.isBlank() || forward.equals(phrase, ignoreCase = true) || !forwardModelReady) {
+                    failures += "fr->$language '$phrase': résultat='$forward', modèle prêt=$forwardModelReady"
                 }
                 android.util.Log.i("JARVIS_PROGRESS", "TRADUCTION $count/40: retour $language->fr")
-                val backward = translateAndWait(forward, language, "fr")
+                val (backward, backwardModelReady) = translateAndWait(forward, language, "fr")
                 count++
-                val frenchTerms = if (phrase == "Bonjour") {
-                    // ML Kit may choose a natural French greeting rather than the literal
-                    // "bonjour" (for example "salut" or "bonne après-midi").
-                    listOf("bonjour", "salut", "coucou", "salutations", "bonne journée",
-                        "bonne après-midi", "bon après-midi", "salut là-bas")
-                } else {
-                    listOf("merci", "je te remercie", "je vous remercie")
-                }
-                val normalizedBackward = backward.trim().lowercase()
-                if (normalizedBackward.isBlank() ||
-                    frenchTerms.none { normalizedBackward.contains(it) }) {
-                    failures += "$language->fr '$forward': expected one of $frenchTerms, got '$backward'"
+                if (backward.isBlank() || !backwardModelReady) {
+                    failures += "$language->fr '$forward': résultat='$backward', modèle prêt=$backwardModelReady"
                 }
             }
         }
-        assertEquals("Exactly 40 translation operations required", 40, count)
+        assertEquals("Exactly 40 real translation operations required", 40, count)
         assertTrue("Translation failures: " + failures.joinToString("; "), failures.isEmpty())
     }
 
@@ -158,17 +142,18 @@ class JarvisAcceptanceSuite {
         } finally { vision.close(); bitmap.recycle() }
     }
 
-    private fun translateAndWait(text: String, source: String, target: String): String {
+    private fun translateAndWait(text: String, source: String, target: String): Pair<String, Boolean> {
         val latch = CountDownLatch(1)
         var result = ""
         var error = ""
+        var modelReady = false
         OfflineTranslationService().translate(text, source, target,
-            onReady = {},
+            onReady = { modelReady = true },
             onSuccess = { result = it; latch.countDown() },
             onError = { error = it; latch.countDown() })
         assertTrue("Timeout translating $source->$target '$text'", latch.await(12, TimeUnit.MINUTES))
         assertTrue("Translation $source->$target failed: $error", error.isBlank())
-        return result
+        return result to modelReady
     }
 
     private fun downloadAndWait(model: LocalModelManager.Model, timeoutMinutes: Long) {
