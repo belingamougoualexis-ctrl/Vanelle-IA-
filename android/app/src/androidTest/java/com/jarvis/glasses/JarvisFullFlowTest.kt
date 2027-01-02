@@ -44,8 +44,11 @@ class JarvisFullFlowTest {
 
     @Test
     fun downloadsBothLocalModelsLoadsQwenAsksAQuestionAndRunsWhisper() {
+        android.util.Log.i("JARVIS_PROGRESS", "FULL FLOW: téléchargement et validation Qwen")
         val qwen = downloadAndWait(LocalModelManager.qwen, 25 * 60_000L)
+        android.util.Log.i("JARVIS_PROGRESS", "FULL FLOW: Qwen terminé; téléchargement et validation Whisper")
         val whisper = downloadAndWait(LocalModelManager.whisper, 15 * 60_000L)
+        android.util.Log.i("JARVIS_PROGRESS", "FULL FLOW: Whisper terminé; chargement natif et test de transcription")
         assertTrue("Qwen model missing or truncated: ${qwen.length()}", LocalModelManager.ready(context, LocalModelManager.qwen))
         assertTrue("Whisper model missing or truncated: ${whisper.length()}", LocalModelManager.ready(context, LocalModelManager.whisper))
 
@@ -113,12 +116,17 @@ class JarvisFullFlowTest {
         val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
         val id = LocalModelManager.download(context, model)
         assertTrue("DownloadManager did not enqueue ${model.title}", id > 0)
+        android.util.Log.i("JARVIS_PROGRESS", "TÉLÉCHARGEMENT ${model.title}: tâche=$id, taille attendue=${model.expectedBytes} octets")
         val deadline = SystemClock.elapsedRealtime() + timeoutMs
         while (SystemClock.elapsedRealtime() < deadline) {
             val cursor = manager.query(DownloadManager.Query().setFilterById(id))
             try {
                 if (cursor != null && cursor.moveToFirst()) {
                     val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                    val downloaded = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                    val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                    val percent = if (total > 0) downloaded * 100 / total else -1
+                    android.util.Log.i("JARVIS_PROGRESS", "TÉLÉCHARGEMENT ${model.title}: $downloaded/$total octets (${percent}%), statut=$status")
                     if (status == DownloadManager.STATUS_SUCCESSFUL) {
                         val file = LocalModelManager.file(context, model)
                         assertTrue("Downloaded file missing: ${model.title}", file.exists())
@@ -126,6 +134,7 @@ class JarvisFullFlowTest {
                     }
                     if (status == DownloadManager.STATUS_FAILED) {
                         val reason = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+                        android.util.Log.e("JARVIS_PROGRESS", "ÉCHEC téléchargement ${model.title}: raison DownloadManager=$reason")
                         fail("Download failed for ${model.title}; DownloadManager reason=$reason")
                     }
                 }
@@ -134,6 +143,7 @@ class JarvisFullFlowTest {
             }
             SystemClock.sleep(5_000)
         }
+        android.util.Log.e("JARVIS_PROGRESS", "BLOCAGE: délai dépassé pour ${model.title}; vérifier réseau, URL, espace disque et DownloadManager")
         fail("Timed out downloading ${model.title}")
         throw AssertionError("unreachable")
     }
