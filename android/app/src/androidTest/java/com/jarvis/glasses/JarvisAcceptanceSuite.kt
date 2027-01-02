@@ -35,7 +35,9 @@ class JarvisAcceptanceSuite {
     }
 
     @Test fun qwenAnswersAtLeastThirtyDifferentConversationQuestions() {
+        android.util.Log.i("JARVIS_PROGRESS", "QWEN: vérification du fichier local et démarrage du téléchargement si nécessaire")
         downloadAndWait(LocalModelManager.qwen, 35)
+        android.util.Log.i("JARVIS_PROGRESS", "QWEN: téléchargement terminé, chargement du moteur natif")
         val ai = LocalAiModels(context)
         try {
             assertTrue("Qwen native loading failed", ai.loadAssistant())
@@ -73,9 +75,12 @@ class JarvisAcceptanceSuite {
             )
             assertTrue("At least 30 cases required", cases.size >= 30)
             val failures = mutableListOf<String>()
+            android.util.Log.i("JARVIS_PROGRESS", "QWEN: démarrage de ${cases.size} questions conversationnelles")
             cases.forEachIndexed { index, (question, expectedAny) ->
+                android.util.Log.i("JARVIS_PROGRESS", "QWEN QUESTION ${index + 1}/${cases.size}: $question")
                 val answer = ai.ask("Réponds en français, clairement et sans inventer : $question")
                 val normalized = answer.lowercase()
+                android.util.Log.i("JARVIS_PROGRESS", "QWEN RÉPONSE ${index + 1}/${cases.size}: ${answer.take(180)}")
                 if (answer.isBlank() || answer.length > 5000 ||
                     listOf("exception", "fatal error", "native crash").any { normalized.contains(it) } ||
                     expectedAny.none { normalized.contains(it) }) {
@@ -101,13 +106,17 @@ class JarvisAcceptanceSuite {
         )
         val failures = mutableListOf<String>()
         var count = 0
+        android.util.Log.i("JARVIS_PROGRESS", "TRADUCTION: démarrage de 40 opérations sur ${expected.size} langues")
         for ((language, phraseMap) in expected) {
+            android.util.Log.i("JARVIS_PROGRESS", "TRADUCTION: langue $language")
             for ((phrase, expectedTerms) in phraseMap) {
+                android.util.Log.i("JARVIS_PROGRESS", "TRADUCTION $count/40: fr->$language, phrase=$phrase")
                 val forward = translateAndWait(phrase, "fr", language)
                 count++
                 if (forward.isBlank() || expectedTerms.none { forward.lowercase().contains(it) }) {
                     failures += "fr->$language '$phrase': expected $expectedTerms, got '$forward'"
                 }
+                android.util.Log.i("JARVIS_PROGRESS", "TRADUCTION $count/40: retour $language->fr")
                 val backward = translateAndWait(forward, language, "fr")
                 count++
                 val frenchTerms = if (phrase == "Bonjour") {
@@ -130,6 +139,7 @@ class JarvisAcceptanceSuite {
     }
 
     @Test fun objectDetectionAndOcrProcessBitmapInputs() {
+        android.util.Log.i("JARVIS_PROGRESS", "VISION: démarrage OCR puis détection d'objets")
         val vision = VisionService()
         val bitmap = Bitmap.createBitmap(1200, 700, Bitmap.Config.ARGB_8888)
         try {
@@ -141,6 +151,7 @@ class JarvisAcceptanceSuite {
             canvas.drawText("JARVIS TEST 123", 45f, 300f, paint)
             val ocr = com.google.android.gms.tasks.Tasks.await(vision.readText(bitmap), 90, TimeUnit.SECONDS)
             assertTrue("OCR did not find JARVIS: $ocr", ocr.contains("JARVIS", true))
+            android.util.Log.i("JARVIS_PROGRESS", "VISION: OCR réussi, lancement de la détection d'objets")
             val detected = com.google.android.gms.tasks.Tasks.await(vision.describeObjects(bitmap), 90, TimeUnit.SECONDS)
             assertNotNull("Object detector returned null", detected)
             assertTrue("Object detection pipeline returned empty result", detected.isNotBlank())
@@ -164,23 +175,33 @@ class JarvisAcceptanceSuite {
         if (LocalModelManager.ready(context, model)) return
         val id = LocalModelManager.download(context, model)
         assertTrue("Could not enqueue " + model.title, id > 0)
+        android.util.Log.i("JARVIS_PROGRESS", "TÉLÉCHARGEMENT ${model.title}: tâche=$id, taille attendue=${model.expectedBytes} octets")
         val manager = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
         val deadline = android.os.SystemClock.elapsedRealtime() + TimeUnit.MINUTES.toMillis(timeoutMinutes)
         while (android.os.SystemClock.elapsedRealtime() < deadline) {
             val cursor = manager.query(android.app.DownloadManager.Query().setFilterById(id))
             try {
                 if (cursor != null && cursor.moveToFirst()) {
-                    when (cursor.getInt(cursor.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_STATUS))) {
+                    val status = cursor.getInt(cursor.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_STATUS))
+                    val downloaded = cursor.getLong(cursor.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                    val total = cursor.getLong(cursor.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                    val percent = if (total > 0) downloaded * 100 / total else -1
+                    android.util.Log.i("JARVIS_PROGRESS", "TÉLÉCHARGEMENT ${model.title}: $downloaded/$total octets (${percent}%), statut=$status")
+                    when (status) {
                         android.app.DownloadManager.STATUS_SUCCESSFUL -> {
                             assertTrue(LocalModelManager.ready(context, model)); return
                         }
-                        android.app.DownloadManager.STATUS_FAILED -> fail("Download " + model.title + " failed, reason=" +
-                            cursor.getInt(cursor.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_REASON)))
+                        android.app.DownloadManager.STATUS_FAILED -> {
+                            val reason = cursor.getInt(cursor.getColumnIndexOrThrow(android.app.DownloadManager.COLUMN_REASON))
+                            android.util.Log.e("JARVIS_PROGRESS", "ÉCHEC téléchargement ${model.title}: raison DownloadManager=$reason")
+                            fail("Download " + model.title + " failed, reason=" + reason)
+                        }
                     }
                 }
             } finally { cursor?.close() }
             android.os.SystemClock.sleep(3000)
         }
+        android.util.Log.e("JARVIS_PROGRESS", "BLOCAGE: délai dépassé pour ${model.title}; vérifier réseau, URL, espace disque et DownloadManager")
         fail("Timed out downloading " + model.title)
     }
 }
